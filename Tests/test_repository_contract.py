@@ -147,6 +147,8 @@ class RepositoryContractTests(unittest.TestCase):
         self.assertIn("std::isfinite(montageLengthSeconds)", helper)
         self.assertIn("DefaultImpactDelaySeconds = 0.3f", helper)
         self.assertIn("DefaultStateDurationSeconds = 0.45f", helper)
+        self.assertIn("montageLengthSeconds * 0.35f, 0.2f, 0.6f", helper)
+        self.assertIn("std::max(0.25f, montageLengthSeconds)", helper)
         self.assertIn("CalculateStalkerAttackTiming(", attack)
         self.assertIn("AttackTiming.ImpactDelaySeconds", attack)
         self.assertIn("AttackTiming.StateDurationSeconds", attack)
@@ -161,9 +163,9 @@ class RepositoryContractTests(unittest.TestCase):
             "void ASignalStalker::ClearAttackState()", 1
         )[0]
         self.assertIn("&ASignalStalker::ApplyAttackDamage", attack)
-        self.assertIn("AttackImpactDelay", attack)
-        self.assertIn("AttackMontage->GetPlayLength() * 0.35f", attack)
-        self.assertIn(": 0.3f", attack)
+        self.assertIn("CalculateStalkerAttackTiming(", attack)
+        self.assertIn("AttackTiming.ImpactDelaySeconds", attack)
+        self.assertIn("AttackTiming.StateDurationSeconds", attack)
         self.assertNotIn("TakeDamage", attack)
         self.assertIn('#include "StalkerMeleeRules.h"', source)
         self.assertIn("const bool bHasLineOfSight = bHasAIController && AI->LineOfSightTo(Player);", impact)
