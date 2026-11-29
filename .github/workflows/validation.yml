@@ -80,3 +80,11 @@ jobs:
             Tests/test_stalker_target_rules.cpp \
             -o /tmp/test_stalker_target_rules
           /tmp/test_stalker_target_rules
+      - name: Compile and run Stalker attack timing C++ regression tests with UBSan
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
+            -fsanitize=undefined -fno-sanitize-recover=undefined \
+            -I Source/TheLastSignal/Public \
+            Tests/test_stalker_attack_timing.cpp \
+            -o /tmp/test_stalker_attack_timing
+          /tmp/test_stalker_attack_timing

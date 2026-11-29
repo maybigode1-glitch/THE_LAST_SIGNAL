@@ -1,5 +1,6 @@
 #include "SignalStalker.h"
 #include "StalkerMeleeRules.h"
+#include "StalkerAttackTiming.h"
 #include "StalkerTargetRules.h"
 #include "SignalStalkerAnimInstance.h"
 #include "LastSignalCharacter.h"
@@ -223,15 +224,19 @@ void ASignalStalker::PerformAttack()
     NextAttackTime = GetWorld()->GetTimeSeconds() + AttackInterval;
 
     // Telegraph the attack before applying damage so the player has a readable reaction window.
-    const float AttackImpactDelay = AttackMontage
-        ? FMath::Clamp(AttackMontage->GetPlayLength() * 0.35f, 0.2f, 0.6f)
-        : 0.3f;
+    const LastSignal::StalkerAttackTiming AttackTiming =
+        LastSignal::CalculateStalkerAttackTiming(
+            AttackMontage ? AttackMontage->GetPlayLength() : 0.0f,
+            AttackMontage != nullptr
+        );
     GetWorldTimerManager().SetTimer(
-        AttackImpactTimer, this, &ASignalStalker::ApplyAttackDamage, AttackImpactDelay, false
+        AttackImpactTimer, this, &ASignalStalker::ApplyAttackDamage,
+        AttackTiming.ImpactDelaySeconds, false
     );
-
-    const float AttackStateDuration = AttackMontage ? FMath::Max(0.25f, AttackMontage->GetPlayLength()) : 0.45f;
-    GetWorldTimerManager().SetTimer(AttackStateTimer, this, &ASignalStalker::ClearAttackState, AttackStateDuration, false);
+    GetWorldTimerManager().SetTimer(
+        AttackStateTimer, this, &ASignalStalker::ClearAttackState,
+        AttackTiming.StateDurationSeconds, false
+    );
 }
 
 void ASignalStalker::ApplyAttackDamage()

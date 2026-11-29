@@ -45,7 +45,7 @@ Use a Slot node in the AnimGraph (for example, `DefaultGroup.DefaultSlot`) so th
 3. Put the montage in the same slot used by the AnimGraph.
 4. Assign it to `AttackMontage` on the enemy Blueprint.
 
-When the AI attacks, C++ plays the montage and raises `bIsAttacking` for the montage duration (or a 0.45-second fallback window when no montage is assigned). Damage is scheduled after a wind-up: 35% of the montage length, clamped to 0.2–0.6 seconds, or 0.3 seconds without a montage. At impact, the code reacquires the player and skips damage if the attack state has already ended, the player is dead, farther than `AttackRange + 75 cm`, or no longer visible to a valid AI controller. This gives the player a short dodge window, but the impact is timer-based rather than synchronized to an animation notify. The timing and dodge behavior still require an Unreal runtime playtest.
+When the AI attacks, C++ plays the montage and raises `bIsAttacking` for the montage duration (or a 0.45-second fallback window when no montage is assigned). `StalkerAttackTiming.h` computes the delayed impact and active-state durations independently of Unreal: for a finite, non-negative montage length, impact is scheduled at 35% of the length clamped to 0.2–0.6 seconds, while the attack state lasts at least 0.25 seconds or the full montage length. Missing, negative, or non-finite montage lengths use the safe 0.3-second impact / 0.45-second state defaults. At impact, the code reacquires the player and skips damage if the attack state has already ended, the player is dead, farther than `AttackRange + 75 cm`, or no longer visible to a valid AI controller. This gives the player a short dodge window, but the impact is timer-based rather than synchronized to an animation notify. The timing helper has standalone C++ regression coverage; timing and dodge behavior still require an Unreal runtime playtest.
 
 ## 4. Sound assets
 
@@ -71,6 +71,7 @@ Footsteps are distance-based rather than tied to animation notifies in this firs
 - [ ] Idle and movement blend correctly using `GroundSpeed`.
 - [ ] Chase and search states react to their Boolean variables.
 - [ ] Attack montage plays when the enemy attacks.
+- [ ] Impact is applied before the attack-state window expires with both an assigned montage and the no-montage fallback.
 - [ ] Stalker stops movement, clears chase/search state, and cancels pending attack timers when AI possession is lost or the player dies/disappears.
 - [ ] Footsteps play only while moving.
 - [ ] Alert and search cues play on state entry, not every AI decision tick.

@@ -14,6 +14,8 @@ GitHub Actions uses a GitHub-hosted Ubuntu runner for checks that do not require
 - A fourth standalone C++17 executable compiles `FlashlightBatteryMath.h` with the same warning and UndefinedBehaviorSanitizer policy and runs 25 cases for normalization, ordinary/depleted drain, invalid time/rate values, overflow-resistant large drains, capped recharge, rejected invalid recharge inputs, and aliased input/output behavior.
 - A fifth standalone C++17 executable compiles `ObjectiveProgressMath.h` with the same warning and UndefinedBehaviorSanitizer policy and runs 22 cases for target normalization, progress clamping, completion, saturating registration, `INT32_MAX`, and aliased output.
 - A sixth standalone C++17 executable compiles `SignalInteractionRules.h` with the same warning and UndefinedBehaviorSanitizer policy and runs 12 cases for terminal repeat prevention, valid-player checks, dead-player rejection, and completed-objective rejection.
+- A seventh standalone C++17 executable compiles `StalkerTargetRules.h` with the same warning and UndefinedBehaviorSanitizer policy and runs four cases for lost AI possession and missing/dead player targets.
+- An eighth standalone C++17 executable compiles `StalkerAttackTiming.h` with the same warning and UndefinedBehaviorSanitizer policy and runs 21 cases for montage/no-montage defaults, short/ordinary/long montages, negative and non-finite lengths, and the invariant that impact precedes attack-state expiry.
 
 UndefinedBehaviorSanitizer is enabled for all native regression executables so undefined behavior detected during a test terminates the CI step instead of being silently recovered.
 
@@ -72,6 +74,16 @@ Compile and run the isolated signal terminal interaction rules test with GCC and
 g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=undefined -I Source/TheLastSignal/Public Tests/test_signal_interaction_rules.cpp -o test_signal_interaction_rules
 ./test_signal_interaction_rules
 ```
+
+Compile and run the isolated Stalker target availability rules test with GCC and UndefinedBehaviorSanitizer:
+
+    g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=undefined -I Source/TheLastSignal/Public Tests/test_stalker_target_rules.cpp -o test_stalker_target_rules
+    ./test_stalker_target_rules
+
+Compile and run the isolated Stalker attack timing rules test with GCC and UndefinedBehaviorSanitizer:
+
+    g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=undefined -I Source/TheLastSignal/Public Tests/test_stalker_attack_timing.cpp -o test_stalker_attack_timing
+    ./test_stalker_attack_timing
 
 Compile and run the isolated survival health rules test with GCC and UndefinedBehaviorSanitizer:
 

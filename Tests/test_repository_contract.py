@@ -138,6 +138,20 @@ class RepositoryContractTests(unittest.TestCase):
         self.assertIn('#include "StalkerTargetRules.h"', source)
         self.assertIn("CanUpdateStalkerBehaviour(AI != nullptr, bHasLivingPlayer)", source)
 
+    def test_stalker_attack_timing_uses_finite_safe_shared_helper(self):
+        helper = (ROOT / "Source/TheLastSignal/Public/StalkerAttackTiming.h").read_text(encoding="utf-8")
+        source = (ROOT / "Source/TheLastSignal/Private/SignalStalker.cpp").read_text(encoding="utf-8")
+        attack = source.split("void ASignalStalker::PerformAttack()", 1)[1].split(
+            "\nvoid ASignalStalker::ApplyAttackDamage()", 1
+        )[0]
+        self.assertIn("std::isfinite(montageLengthSeconds)", helper)
+        self.assertIn("DefaultImpactDelaySeconds = 0.3f", helper)
+        self.assertIn("DefaultStateDurationSeconds = 0.45f", helper)
+        self.assertIn("CalculateStalkerAttackTiming(", attack)
+        self.assertIn("AttackTiming.ImpactDelaySeconds", attack)
+        self.assertIn("AttackTiming.StateDurationSeconds", attack)
+        self.assertNotIn("AttackMontage->GetPlayLength() * 0.35f", attack)
+
     def test_stalker_attack_defers_damage_and_revalidates_at_impact(self):
         source = (ROOT / "Source/TheLastSignal/Private/SignalStalker.cpp").read_text(encoding="utf-8")
         attack = source.split("void ASignalStalker::PerformAttack()", 1)[1].split(
