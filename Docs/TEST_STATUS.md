@@ -12,6 +12,7 @@
 - [x] Relay terminal activation uses a shared pure C++ eligibility contract: reject repeat activation, missing/non-player actors, dead players, and interactions after objective completion.
 - [x] Native C++ survival HUD source for flashlight, inventory, health, objectives, and reticle.
 - [x] Player health rejects non-finite/non-positive damage and already-dead state before the engine damage handler; overkill is clamped to remaining health and `TakeDamage` reports only the health actually removed.
+- [x] Dead-player action gating: movement/look, flashlight toggle, battery use/collection, and E-key interaction reject actions after death; the death transition disables movement and controller input. Python source-contract regressions cover this wiring; Unreal runtime verification remains pending.
 - [x] Flashlight battery values are normalized to 0..100; invalid drain/time inputs cannot corrupt charge, invalid or ineffective recharge attempts do not consume an inventory pack, and recharge remains correct when the output reference aliases the input value.
 - [x] Standalone C++ regression cases cover flashlight battery normalization, drain, depletion, invalid/non-finite inputs, overflow-resistant large drains, accepted/rejected recharge, and aliased input/output behavior (25 cases).
 - [x] Standalone C++ regression cases verify actual damage reporting for ordinary, fractional, lethal, overkill, and partially depleted health, plus non-positive, NaN, infinite, and invalid current-health inputs (16 cases).
