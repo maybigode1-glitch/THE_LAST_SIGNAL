@@ -159,6 +159,42 @@ class RepositoryContractTests(unittest.TestCase):
         )
         self.assertLess(impact.index("CanApplyStalkerMeleeDamage"), impact.index("Player->TakeDamage"))
         self.assertIn("Player->TakeDamage", impact)
+    def test_dead_player_cannot_use_flashlight_inventory_or_interact(self):
+        source = (ROOT / "Source/TheLastSignal/Private/LastSignalCharacter.cpp").read_text(encoding="utf-8")
+        toggle = source.split("void ALastSignalCharacter::ToggleFlashlight()", 1)[1].split(
+            "\\nbool ALastSignalCharacter::AddBatteryPack()", 1
+        )[0]
+        add_pack = source.split("bool ALastSignalCharacter::AddBatteryPack(int32 Amount)", 1)[1].split(
+            "\\nvoid ALastSignalCharacter::UseBatteryPack()", 1
+        )[0]
+        use_pack = source.split("void ALastSignalCharacter::UseBatteryPack()", 1)[1].split(
+            "\\nvoid ALastSignalCharacter::TryInteract()", 1
+        )[0]
+        interact = source.split("void ALastSignalCharacter::TryInteract()", 1)[1]
+        self.assertIn("if (!Flashlight || bIsDead) return;", toggle)
+        self.assertIn("if (Amount <= 0 || bIsDead) return false;", add_pack)
+        self.assertIn("if (bIsDead) return;", use_pack)
+        self.assertIn("if (bIsDead || !Controller || !GetWorld() || !FirstPersonCamera) return;", interact)
+        self.assertIn("if (!bIsDead && Controller", source)
+        self.assertIn("if (!bIsDead) AddControllerYawInput(Value);", source)
+        self.assertIn("if (!bIsDead) AddControllerPitchInput(Value);", source)
+
+    def test_player_death_disables_movement_look_and_flashlight(self):
+        source = (ROOT / "Source/TheLastSignal/Private/LastSignalCharacter.cpp").read_text(encoding="utf-8")
+        damage = source.split("float ALastSignalCharacter::TakeDamage", 1)[1].split(
+            "\\nvoid ALastSignalCharacter::SetupPlayerInputComponent", 1
+        )[0]
+        death = damage.split("if (Health <= 0.0f)", 1)[1].split("\\n    else if", 1)[0]
+        for token in (
+            "bIsDead = true;",
+            "bFlashlightOn = false;",
+            "Flashlight->SetVisibility(false);",
+            "GetCharacterMovement()->DisableMovement();",
+            "PC->SetIgnoreMoveInput(true);",
+            "PC->SetIgnoreLookInput(true);",
+        ):
+            self.assertIn(token, death)
+
     def test_player_health_and_death_are_connected_to_hud(self):
         character = (ROOT / "Source/TheLastSignal/Private/LastSignalCharacter.cpp").read_text(encoding="utf-8")
         hud = (ROOT / "Source/TheLastSignal/Private/LastSignalHUD.cpp").read_text(encoding="utf-8")
