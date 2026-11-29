@@ -90,7 +90,7 @@ class RepositoryContractTests(unittest.TestCase):
         self.assertIn("GetSignalsCollected", hud)
         self.assertIn("GetRequiredSignals", hud)
         self.assertIn("ALastSignalHUD::StaticClass", mode)
-        self.assertNotIn("\\n        const float HealthY", hud)
+        self.assertNotIn("\n        const float HealthY", hud)
     def test_stalker_ai_has_patrol_chase_search_and_attack(self):
         source = (ROOT / "Source/TheLastSignal/Private/SignalStalker.cpp").read_text(encoding="utf-8")
         for token in ("LineOfSightTo", "MoveToActor", "MoveToLocation", "PerformAttack", "GetRandomReachablePointInRadius"):
@@ -162,13 +162,13 @@ class RepositoryContractTests(unittest.TestCase):
     def test_dead_player_cannot_use_flashlight_inventory_or_interact(self):
         source = (ROOT / "Source/TheLastSignal/Private/LastSignalCharacter.cpp").read_text(encoding="utf-8")
         toggle = source.split("void ALastSignalCharacter::ToggleFlashlight()", 1)[1].split(
-            "\\nbool ALastSignalCharacter::AddBatteryPack()", 1
+            "\nbool ALastSignalCharacter::AddBatteryPack()", 1
         )[0]
         add_pack = source.split("bool ALastSignalCharacter::AddBatteryPack(int32 Amount)", 1)[1].split(
-            "\\nvoid ALastSignalCharacter::UseBatteryPack()", 1
+            "\nvoid ALastSignalCharacter::UseBatteryPack()", 1
         )[0]
         use_pack = source.split("void ALastSignalCharacter::UseBatteryPack()", 1)[1].split(
-            "\\nvoid ALastSignalCharacter::TryInteract()", 1
+            "\nvoid ALastSignalCharacter::TryInteract()", 1
         )[0]
         interact = source.split("void ALastSignalCharacter::TryInteract()", 1)[1]
         self.assertIn("if (!Flashlight || bIsDead) return;", toggle)
@@ -182,9 +182,9 @@ class RepositoryContractTests(unittest.TestCase):
     def test_player_death_disables_movement_look_and_flashlight(self):
         source = (ROOT / "Source/TheLastSignal/Private/LastSignalCharacter.cpp").read_text(encoding="utf-8")
         damage = source.split("float ALastSignalCharacter::TakeDamage", 1)[1].split(
-            "\\nvoid ALastSignalCharacter::SetupPlayerInputComponent", 1
+            "\nvoid ALastSignalCharacter::SetupPlayerInputComponent", 1
         )[0]
-        death = damage.split("if (Health <= 0.0f)", 1)[1].split("\\n    else if", 1)[0]
+        death = damage.split("if (Health <= 0.0f)", 1)[1].split("\n    else if", 1)[0]
         for token in (
             "bIsDead = true;",
             "bFlashlightOn = false;",
