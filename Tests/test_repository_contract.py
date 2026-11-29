@@ -162,7 +162,7 @@ class RepositoryContractTests(unittest.TestCase):
     def test_dead_player_cannot_use_flashlight_inventory_or_interact(self):
         source = (ROOT / "Source/TheLastSignal/Private/LastSignalCharacter.cpp").read_text(encoding="utf-8")
         toggle = source.split("void ALastSignalCharacter::ToggleFlashlight()", 1)[1].split(
-            "\nbool ALastSignalCharacter::AddBatteryPack()", 1
+            "\nbool ALastSignalCharacter::AddBatteryPack(int32 Amount)", 1
         )[0]
         add_pack = source.split("bool ALastSignalCharacter::AddBatteryPack(int32 Amount)", 1)[1].split(
             "\nvoid ALastSignalCharacter::UseBatteryPack()", 1
