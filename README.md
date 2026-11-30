@@ -27,6 +27,7 @@ The script is idempotent for its own generated actors: rerunning it opens the ex
 After map creation, run `Scripts/qa_relay_station.py` in the Editor to verify the expected actors and write `Saved/RelayStation01_QA.json`. This is structural QA, not a gameplay test.
 
 Full instructions: [Docs/FIRST_PLAYABLE_AREA.md](Docs/FIRST_PLAYABLE_AREA.md).
+UE 5.4 installation preflight and editor-target build: [Docs/UNREAL_54_BUILD.md](Docs/UNREAL_54_BUILD.md).
 
 Enemy mesh, Animation Blueprint, montage, and sound assignment: [Docs/STALKER_ANIMATION_AUDIO_SETUP.md](Docs/STALKER_ANIMATION_AUDIO_SETUP.md).
 

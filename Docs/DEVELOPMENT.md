@@ -7,6 +7,7 @@ GitHub Actions uses a GitHub-hosted Ubuntu runner for checks that do not require
 ## What CI verifies
 
 - `Scripts/validate_project.py` checks the project descriptor, required repository files, and basic Unreal project metadata.
+- `Scripts/validate_unreal_environment.py` checks a configured local Unreal Engine 5.4 installation (version metadata, Build launcher, and Editor executable); eight Python tests use temporary fixture installations to verify detection and build-command construction without claiming a real engine build.
 - `python -m unittest discover -s Tests -v` runs the complete Python regression suite. This includes project metadata checks, INI-helper behavior, mocked Unreal Editor QA behavior (including fail-closed reporting when an actor class or label cannot be inspected), the map-builder/QA actor contract, and map-builder preflight/cleanup contracts. These Python checks do not execute Unreal Editor.
 - A standalone C++17 executable compiles the exact `BatteryInventoryMath.h` header included by the character source, with `-Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=undefined`, and runs 16 battery-inventory arithmetic and accepted/rejected pickup cases.
 - A second standalone C++17 executable compiles `StalkerMeleeRules.h` with the same warning and UndefinedBehaviorSanitizer policy and runs 15 impact-predicate cases covering active attack state, range boundaries, controller possession, line of sight, and invalid negative/non-finite geometry inputs.
@@ -92,6 +93,12 @@ g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitiz
 ./test_survival_health_math
 ```
 
+## Unreal Engine 5.4 workstation preflight
+
+Set `UE54_ROOT` to the Unreal Engine installation directory (the directory that contains `Engine/Build/Build.version`). Then follow [the UE 5.4 build and Editor checklist](UNREAL_54_BUILD.md).
+
+The optional preflight `--build` mode invokes the host platform's UnrealBuildTool launcher for the `TheLastSignalEditor` target. It returns the build process exit code. The utility does not launch the Editor, create a map, run gameplay, or package Windows.
+
 ## Future Unreal validation
 
-A genuine Unreal validation lane requires an authorized Unreal Engine 5.4 installation and a runner/workstation with compatible OS, memory, storage, and (for editor/rendering tests) GPU support. Do not put Epic credentials or license secrets in repository files. A generic Linux runner is not a substitute for a compatible Unreal workstation.
+The Ubuntu repository CI does not invoke the preflight `--build` mode because it has no licensed Unreal Engine installation. A genuine Unreal validation lane requires an authorized Unreal Engine 5.4 installation and a runner/workstation with compatible OS, memory, storage, and (for editor/rendering tests) GPU support. Do not put Epic credentials or license secrets in repository files. A generic Linux runner is not a substitute for a compatible Unreal workstation.

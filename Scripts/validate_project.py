@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 REQUIRED_FILES = (
     "THE_LAST_SIGNAL.uproject", "Config/DefaultEngine.ini", "Config/DefaultInput.ini",
     "Scripts/create_relay_station_map.py", "Scripts/qa_relay_station.py",
+    "Scripts/validate_unreal_environment.py", "Tests/test_unreal_environment.py", "Docs/UNREAL_54_BUILD.md",
     "Source/TheLastSignal/TheLastSignal.Build.cs", "Source/TheLastSignal/Private/TheLastSignal.cpp",
     "Source/TheLastSignal/Public/LastSignalCharacter.h", "Source/TheLastSignal/Private/LastSignalCharacter.cpp",
     "Source/TheLastSignal/Public/BatteryInventoryMath.h", "Source/TheLastSignal/Public/SurvivalHealthMath.h",
@@ -93,6 +94,16 @@ def validate_repository(root: Path) -> list[str]:
         for token in ("get_editor_world", "PlayerStart", "NavMeshBoundsVolume", "SignalInteractable", "SignalBatteryPickup", "SignalStalker", "RelayStation01_QA.json", "all(checks.values())"):
             if token not in source:
                 errors.append(f"Scripts/qa_relay_station.py missing expected element: {token}")
+    environment_script = root / "Scripts/validate_unreal_environment.py"
+    if environment_script.is_file():
+        source = environment_script.read_text(encoding="utf-8")
+        for token in ("UE54_ROOT", "Engine/Build/Build.version", "EngineAssociation", "TheLastSignalEditor", "--build", "inspect_environment"):
+            if token not in source:
+                errors.append(f"Scripts/validate_unreal_environment.py missing expected element: {token}")
+        try:
+            compile(source, "validate_unreal_environment.py", "exec")
+        except SyntaxError as exc:
+            errors.append(f"Scripts/validate_unreal_environment.py has invalid syntax: {exc}")
     hud_path = root / "Source/TheLastSignal/Private/LastSignalHUD.cpp"
     if hud_path.is_file() and "\\n        const float HealthY" in hud_path.read_text(encoding="utf-8"):
         errors.append("LastSignalHUD.cpp contains literal escaped newlines in the health HUD block")
@@ -104,7 +115,7 @@ def main() -> int:
         for error in errors:
             print(f" - {error}")
         return 1
-    print("VALIDATION PASSED: UE metadata, map creation and in-editor QA automation, first-area builder, objectives, pickups, HUD, enemy AI, animation/audio hooks, and input mappings.")
+    print("VALIDATION PASSED: UE metadata, UE 5.4 workstation preflight, map creation and in-editor QA automation, first-area builder, objectives, pickups, HUD, enemy AI, animation/audio hooks, and input mappings.")
     print("Scope: static repository checks only; no Unreal build or runtime test was performed.")
     return 0
 if __name__ == "__main__":
