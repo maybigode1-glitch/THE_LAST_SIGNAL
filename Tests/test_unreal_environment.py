@@ -17,13 +17,13 @@ class UnrealEnvironmentTests(unittest.TestCase):
         project = root / "THE_LAST_SIGNAL.uproject"
         project.write_text(json.dumps({"EngineAssociation": "5.4"}), encoding="utf-8")
         engine = root / "UE"
-        (engine / "Engine/Build/BatchFiles").mkdir(parents=True)
+        (engine / "Engine/Build/BatchFiles/Linux").mkdir(parents=True)
         (engine / "Engine/Binaries/Linux").mkdir(parents=True)
         (engine / "Engine/Build/Build.version").write_text(
             json.dumps({"MajorVersion": major, "MinorVersion": minor, "PatchVersion": 4}),
             encoding="utf-8",
         )
-        (engine / "Engine/Build/BatchFiles/Build.sh").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        (engine / "Engine/Build/BatchFiles/Linux/Build.sh").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         (engine / "Engine/Binaries/Linux/UnrealEditor").write_text("", encoding="utf-8")
         return project, engine
 
@@ -45,7 +45,7 @@ class UnrealEnvironmentTests(unittest.TestCase):
     def test_missing_build_launcher_and_editor_are_reported(self):
         with tempfile.TemporaryDirectory() as temporary:
             project, engine = self.make_installation(Path(temporary))
-            (engine / "Engine/Build/BatchFiles/Build.sh").unlink()
+            (engine / "Engine/Build/BatchFiles/Linux/Build.sh").unlink()
             (engine / "Engine/Binaries/Linux/UnrealEditor").unlink()
             report = MODULE.inspect_environment(project, engine, system="Linux")
         self.assertFalse(report["ok"])
@@ -71,6 +71,7 @@ class UnrealEnvironmentTests(unittest.TestCase):
             root = Path(temporary)
             project = root / "THE_LAST_SIGNAL.uproject"
             command = MODULE.build_command(root / "UE", project, system="Linux")
+        self.assertTrue(command[0].endswith("Engine/Build/BatchFiles/Linux/Build.sh"))
         self.assertEqual(command[1], "TheLastSignalEditor")
         self.assertEqual(command[2], "Linux")
         self.assertIn(f"-Project={project.resolve()}", command)
@@ -86,6 +87,13 @@ class UnrealEnvironmentTests(unittest.TestCase):
         ])
         self.assertIn("TheLastSignalEditor", command)
         self.assertIn("Win64", command)
+
+    def test_macos_build_command_uses_macos_build_sh(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            command = MODULE.build_command(root / "UE", root / "THE_LAST_SIGNAL.uproject", system="Darwin")
+        self.assertTrue(command[0].endswith("Engine/Build/BatchFiles/Mac/Build.sh"))
+        self.assertEqual(command[1:3], ["TheLastSignalEditor", "Mac"])
 
     def test_unknown_host_cannot_construct_build_command(self):
         with tempfile.TemporaryDirectory() as temporary:

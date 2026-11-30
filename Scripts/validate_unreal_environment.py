@@ -36,13 +36,13 @@ def _host_layout(system: str) -> tuple[str, str, str] | None:
     if system == "Linux":
         return (
             "Linux",
-            "Engine/Build/BatchFiles/Build.sh",
+            "Engine/Build/BatchFiles/Linux/Build.sh",
             "Engine/Binaries/Linux/UnrealEditor",
         )
     if system == "Darwin":
         return (
             "Mac",
-            "Engine/Build/BatchFiles/Build.sh",
+            "Engine/Build/BatchFiles/Mac/Build.sh",
             "Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor",
         )
     return None

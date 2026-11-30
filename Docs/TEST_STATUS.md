@@ -34,7 +34,7 @@
 - [x] PythonScriptPlugin and EditorScriptingUtilities enabled in the project descriptor.
 - [x] First-area automation guide and repository validator/test coverage.
 - [x] Unreal Editor structural QA script for the generated Relay Station map, with a JSON report and explicit pass/fail checks.
-- [x] UE 5.4 workstation preflight utility checks the project association, installed engine version, host Build launcher, and Editor executable; eight fixture-based Python regressions cover matching/mismatched installations and editor-target command construction.
+- [x] UE 5.4 workstation preflight utility checks the project association, installed engine version, host Build launcher, and Editor executable; nine fixture-based Python regressions cover matching/mismatched installations and editor-target command construction.
 - [x] Offline unit tests for the Editor QA report logic: passing actor set, missing stalker, wrong map, and missing required generated labels.
 - [x] Offline QA regression tests for duplicate generated labels, required labels assigned to unexpected actor classes, and actor class/label inspection failures; all failures are recorded in the JSON report.
 - [x] AST-based contract test verifies that the map builder creates exactly the eight QA-required generated actors with their expected Unreal class names.
@@ -42,7 +42,7 @@
 - [x] Offline tests for the map builder INI helper: update existing keys while preserving unrelated settings, create a missing section, and repeat updates idempotently.
 
 ## Automated validation
-- [x] GitHub Actions workflow runs repository metadata validation, the complete Python unit-test suite, the standalone battery inventory C++ regression executable (16 cases), the standalone Stalker melee rules C++ regression executable (15 cases), the survival health C++ regression executable (16 cases), the flashlight battery C++ regression executable (25 cases), the objective progress C++ regression executable (22 cases), the signal terminal interaction C++ regression executable (12 cases), and the Stalker target-availability C++ regression executable (4 cases), the Stalker attack timing C++ regression executable (21 cases), and eight UE 5.4 environment-preflight Python tests. See the [GitHub Actions workflow history](https://github.com/maybigode1-glitch/THE_LAST_SIGNAL/actions/workflows/validation.yml) for the latest repository validation result.
+- [x] GitHub Actions workflow runs repository metadata validation, the complete Python unit-test suite, the standalone battery inventory C++ regression executable (16 cases), the standalone Stalker melee rules C++ regression executable (15 cases), the survival health C++ regression executable (16 cases), the flashlight battery C++ regression executable (25 cases), the objective progress C++ regression executable (22 cases), the signal terminal interaction C++ regression executable (12 cases), and the Stalker target-availability C++ regression executable (4 cases), the Stalker attack timing C++ regression executable (21 cases), and nine UE 5.4 environment-preflight Python tests. See the [GitHub Actions workflow history](https://github.com/maybigode1-glitch/THE_LAST_SIGNAL/actions/workflows/validation.yml) for the latest repository validation result.
 
 ## Validation still pending
 - [ ] On a UE 5.4 workstation, run `python Scripts/validate_unreal_environment.py --json` and then `python Scripts/validate_unreal_environment.py --build`; record the actual UnrealBuildTool result.
