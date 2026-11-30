@@ -45,7 +45,7 @@
 - [x] GitHub Actions validates project metadata and runs the complete Python unit-test suite, including the nine UE 5.4 environment-preflight tests.
 - [x] `Tests/CMakeLists.txt` defines eight standalone C++17 regression executables and registers them with CTest. GCC/Clang builds use warnings-as-errors and UndefinedBehaviorSanitizer; MSVC builds use its strict warning policy without UBSan.
 - [x] Native regression coverage: battery inventory (16 cases), Stalker melee rules (15), survival health (16), flashlight battery (25), objective progress (22), terminal interaction (12), Stalker target availability (4), and Stalker attack timing (21).
-- [x] Latest CMake/CTest CI run: [GitHub Actions #226](https://github.com/maybigode1-glitch/THE_LAST_SIGNAL/actions/runs/46387151678) passed metadata validation, Python tests, CMake configuration, native C++ compilation, and all eight CTest executions.
+- [x] CMake/CTest integration validation: [GitHub Actions #226](https://github.com/maybigode1-glitch/THE_LAST_SIGNAL/actions/runs/46387151678) passed metadata validation, Python tests, CMake configuration, native C++ compilation, and all eight CTest executions.
 
 ## Validation still pending
 - [ ] On a UE 5.4 workstation, run `python Scripts/validate_unreal_environment.py --json` and then `python Scripts/validate_unreal_environment.py --build`; record the actual UnrealBuildTool result.
