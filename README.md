@@ -28,15 +28,22 @@ After map creation, run `Scripts/qa_relay_station.py` in the Editor to verify th
 
 Full instructions: [Docs/FIRST_PLAYABLE_AREA.md](Docs/FIRST_PLAYABLE_AREA.md).
 UE 5.4 installation preflight and editor-target build: [Docs/UNREAL_54_BUILD.md](Docs/UNREAL_54_BUILD.md).
+Native C++ regression suite: [Docs/DEVELOPMENT.md](Docs/DEVELOPMENT.md#local-commands).
 
 Enemy mesh, Animation Blueprint, montage, and sound assignment: [Docs/STALKER_ANIMATION_AUDIO_SETUP.md](Docs/STALKER_ANIMATION_AUDIO_SETUP.md).
 
 ## Repository checks
+
 ```bash
 python Scripts/validate_project.py
 python -m unittest discover -s Tests -v
+cmake -S Tests -B build/native-tests -DCMAKE_BUILD_TYPE=Debug -DTLS_ENABLE_UBSAN=ON
+cmake --build build/native-tests --parallel
+ctest --test-dir build/native-tests --output-on-failure
 ```
-GitHub Actions runs repository-level validation and Python unit tests on pushes and pull requests.
+
+GitHub Actions runs repository metadata validation, Python regressions, and the standalone C++ suite on pushes and pull requests.
 
 ## Honest test boundary
+
 The editor automation script is committed but has not been executed in an Unreal Editor in this environment. No generated `.umap`, Unreal compilation, editor launch, runtime playtest, or Windows packaging is claimed until verified. See [Docs/TEST_STATUS.md](Docs/TEST_STATUS.md).
