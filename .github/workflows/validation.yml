@@ -22,69 +22,11 @@ jobs:
           python-version: "3.12"
       - name: Validate project metadata
         run: python Scripts/validate_project.py
-      - name: Run unit tests
+      - name: Run Python unit tests
         run: python -m unittest discover -s Tests -v
-      - name: Compile and run battery inventory C++ regression tests with UBSan
-        run: |
-          g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
-            -fsanitize=undefined -fno-sanitize-recover=undefined \
-            -I Source/TheLastSignal/Public \
-            Tests/test_battery_inventory.cpp \
-            -o /tmp/test_battery_inventory
-          /tmp/test_battery_inventory
-      - name: Compile and run Stalker melee rules C++ regression tests with UBSan
-        run: |
-          g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
-            -fsanitize=undefined -fno-sanitize-recover=undefined \
-            -I Source/TheLastSignal/Public \
-            Tests/test_stalker_melee_rules.cpp \
-            -o /tmp/test_stalker_melee_rules
-          /tmp/test_stalker_melee_rules
-      - name: Compile and run survival health C++ regression tests with UBSan
-        run: |
-          g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
-            -fsanitize=undefined -fno-sanitize-recover=undefined \
-            -I Source/TheLastSignal/Public \
-            Tests/test_survival_health_math.cpp \
-            -o /tmp/test_survival_health_math
-          /tmp/test_survival_health_math
-      - name: Compile and run flashlight battery C++ regression tests with UBSan
-        run: |
-          g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
-            -fsanitize=undefined -fno-sanitize-recover=undefined \
-            -I Source/TheLastSignal/Public \
-            Tests/test_flashlight_battery_math.cpp \
-            -o /tmp/test_flashlight_battery_math
-          /tmp/test_flashlight_battery_math
-      - name: Compile and run objective progress C++ regression tests with UBSan
-        run: |
-          g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
-            -fsanitize=undefined -fno-sanitize-recover=undefined \
-            -I Source/TheLastSignal/Public \
-            Tests/test_objective_progress_math.cpp \
-            -o /tmp/test_objective_progress_math
-          /tmp/test_objective_progress_math
-      - name: Compile and run signal terminal interaction C++ regression tests with UBSan
-        run: |
-          g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
-            -fsanitize=undefined -fno-sanitize-recover=undefined \
-            -I Source/TheLastSignal/Public \
-            Tests/test_signal_interaction_rules.cpp \
-            -o /tmp/test_signal_interaction_rules
-          /tmp/test_signal_interaction_rules
-      - name: Compile and run Stalker target availability C++ regression tests with UBSan
-        run: |
-          g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
-            -fsanitize=undefined -fno-sanitize-recover=undefined \
-            -I Source/TheLastSignal/Public \
-            Tests/test_stalker_target_rules.cpp \
-            -o /tmp/test_stalker_target_rules
-          /tmp/test_stalker_target_rules
-      - name: Compile and run Stalker attack timing C++ regression tests with UBSan
-        run: |
-          g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
-            -fsanitize=undefined -fno-sanitize-recover=undefined \
-            -I Source/TheLastSignal/Public \
-            Tests/test_stalker_attack_timing.cpp \
-            -o /tmp/test_stalker_attack_timing
-          /tmp/test_stalker_attack_timing
+      - name: Configure standalone C++ regression suite
+        run: cmake -S Tests -B build/native-tests -DCMAKE_BUILD_TYPE=Debug -DTLS_ENABLE_UBSAN=ON
+      - name: Build standalone C++ regression suite
+        run: cmake --build build/native-tests --parallel 2
+      - name: Run standalone C++ regression suite
+        run: ctest --test-dir build/native-tests --output-on-failure
