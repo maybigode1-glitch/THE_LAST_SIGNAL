@@ -212,22 +212,28 @@ void ASignalStalker::PerformAttack()
     if (!Player || Player->IsDead()) return;
 
     bIsAttacking = true;
-    if (USkeletalMeshComponent* CharacterMesh = GetMesh())
+    float PlayedMontageLengthSeconds = 0.0f;
+    if (AttackMontage)
     {
-        if (AttackMontage)
+        if (USkeletalMeshComponent* CharacterMesh = GetMesh())
         {
             if (UAnimInstance* AnimInstance = CharacterMesh->GetAnimInstance())
-                AnimInstance->Montage_Play(AttackMontage);
+            {
+                // Montage_Play returns zero when playback cannot start. Only use
+                // montage-based timing when the animation actually began.
+                PlayedMontageLengthSeconds = AnimInstance->Montage_Play(AttackMontage);
+            }
         }
     }
+    const bool bMontageStarted = PlayedMontageLengthSeconds > 0.0f;
     PlayOneShot(AttackSound);
     NextAttackTime = GetWorld()->GetTimeSeconds() + AttackInterval;
 
     // Telegraph the attack before applying damage so the player has a readable reaction window.
     const LastSignal::StalkerAttackTiming AttackTiming =
         LastSignal::CalculateStalkerAttackTiming(
-            AttackMontage ? AttackMontage->GetPlayLength() : 0.0f,
-            AttackMontage != nullptr
+            PlayedMontageLengthSeconds,
+            bMontageStarted
         );
     GetWorldTimerManager().SetTimer(
         AttackImpactTimer, this, &ASignalStalker::ApplyAttackDamage,
