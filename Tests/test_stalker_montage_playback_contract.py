@@ -9,7 +9,7 @@ class StalkerMontagePlaybackContractTests(unittest.TestCase):
     def test_attack_timing_uses_only_a_successfully_started_montage(self):
         source = SOURCE.read_text(encoding="utf-8")
         attack = source.split("void ASignalStalker::PerformAttack()", 1)[1].split(
-            "\\nvoid ASignalStalker::ApplyAttackDamage()", 1
+            "\nvoid ASignalStalker::ApplyAttackDamage()", 1
         )[0]
 
         self.assertIn("float PlayedMontageLengthSeconds = 0.0f;", attack)
@@ -31,7 +31,7 @@ class StalkerMontagePlaybackContractTests(unittest.TestCase):
     def test_missing_mesh_or_anim_instance_keeps_safe_no_montage_defaults(self):
         source = SOURCE.read_text(encoding="utf-8")
         attack = source.split("void ASignalStalker::PerformAttack()", 1)[1].split(
-            "\\nvoid ASignalStalker::ApplyAttackDamage()", 1
+            "\nvoid ASignalStalker::ApplyAttackDamage()", 1
         )[0]
 
         self.assertIn("float PlayedMontageLengthSeconds = 0.0f;", attack)
