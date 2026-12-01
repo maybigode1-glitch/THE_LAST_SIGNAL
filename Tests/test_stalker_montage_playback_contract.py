@@ -22,7 +22,7 @@ class StalkerMontagePlaybackContractTests(unittest.TestCase):
             attack,
         )
         self.assertIn(
-            "PlayedMontageLengthSeconds,\n            bMontageStarted",
+            "PlayedMontageLengthSeconds,\\n            bMontageStarted",
             attack,
         )
         self.assertNotIn("AttackMontage->GetPlayLength()", attack)
