@@ -46,6 +46,7 @@
 - [x] `Tests/CMakeLists.txt` defines eight standalone C++17 regression executables and registers them with CTest. GCC/Clang builds use warnings-as-errors and UndefinedBehaviorSanitizer; MSVC builds use its strict warning policy without UBSan.
 - [x] Native regression coverage: battery inventory (16 cases), Stalker melee rules (15), survival health (16), flashlight battery (25), objective progress (22), terminal interaction (12), Stalker target availability (4), and Stalker attack timing (21).
 - [x] CMake/CTest integration validation: [GitHub Actions #226](https://github.com/maybigode1-glitch/THE_LAST_SIGNAL/actions/runs/46387151678) passed metadata validation, Python tests, CMake configuration, native C++ compilation, and all eight CTest executions.
+- [x] Cross-platform native CI: [GitHub Actions #230](https://github.com/maybigode1-glitch/THE_LAST_SIGNAL/actions/runs/46605077983) passed on Ubuntu/GCC and Windows/MSVC; each job passed all 60 Python tests and all eight CTest executables. Linux retained UBSan and Windows used `/W4 /WX /permissive-`. Run #229 first exposed two path-separator assumptions in simulated Linux/macOS preflight tests on Windows; `Path.as_posix()` normalization fixed them before #230.
 
 ## Validation still pending
 - [ ] On a UE 5.4 workstation, run `python Scripts/validate_unreal_environment.py --json` and then `python Scripts/validate_unreal_environment.py --build`; record the actual UnrealBuildTool result.
