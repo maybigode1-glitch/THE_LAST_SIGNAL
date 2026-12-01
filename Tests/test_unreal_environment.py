@@ -71,7 +71,7 @@ class UnrealEnvironmentTests(unittest.TestCase):
             root = Path(temporary)
             project = root / "THE_LAST_SIGNAL.uproject"
             command = MODULE.build_command(root / "UE", project, system="Linux")
-        self.assertTrue(command[0].endswith("Engine/Build/BatchFiles/Linux/Build.sh"))
+        self.assertTrue(Path(command[0]).as_posix().endswith("Engine/Build/BatchFiles/Linux/Build.sh"))
         self.assertEqual(command[1], "TheLastSignalEditor")
         self.assertEqual(command[2], "Linux")
         self.assertIn(f"-Project={project.resolve()}", command)
@@ -92,7 +92,7 @@ class UnrealEnvironmentTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             command = MODULE.build_command(root / "UE", root / "THE_LAST_SIGNAL.uproject", system="Darwin")
-        self.assertTrue(command[0].endswith("Engine/Build/BatchFiles/Mac/Build.sh"))
+        self.assertTrue(Path(command[0]).as_posix().endswith("Engine/Build/BatchFiles/Mac/Build.sh"))
         self.assertEqual(command[1:3], ["TheLastSignalEditor", "Mac"])
 
     def test_unknown_host_cannot_construct_build_command(self):
