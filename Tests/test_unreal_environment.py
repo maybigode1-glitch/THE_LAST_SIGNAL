@@ -128,12 +128,14 @@ class UnrealEnvironmentTests(unittest.TestCase):
             "generated_actor_labels": sorted(MODULE.REQUIRED_GENERATED_ACTOR_LABELS),
         }), encoding="utf-8")
 
-    def write_qa_report(self, path: Path, *, passed: bool = True):
+    def write_qa_report(self, path: Path, *, passed: bool = True, checks=None):
         path.parent.mkdir(parents=True, exist_ok=True)
+        if checks is None:
+            checks = {name: passed for name in MODULE.REQUIRED_QA_CHECKS}
         path.write_text(json.dumps({
             "passed": passed,
             "map": MODULE.MAP_PACKAGE,
-            "checks": {"correct_map_open": passed, "all_actors_inspectable": passed},
+            "checks": checks,
         }), encoding="utf-8")
 
     def test_editor_script_command_keeps_project_and_script_paths_in_single_arguments(self):
@@ -274,6 +276,31 @@ class UnrealEnvironmentTests(unittest.TestCase):
                 return SimpleNamespace(returncode=0)
 
             result = MODULE.run_editor_map_qa(engine, project, system="Windows", runner=fake_runner)
+
+        self.assertEqual(result, 5)
+        self.assertEqual(len(calls), 2)
+
+    def test_editor_map_qa_rejects_incomplete_qa_check_set(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            project, engine, _cmd, _map_script, _qa_script, map_asset, generation_report, qa_report = self.make_editor_automation_fixture(Path(temporary))
+            calls = []
+
+            def fake_runner(command, check=False):
+                calls.append(command)
+                script_path = next(
+                    arg for arg in command if arg.startswith("-ExecutePythonScript=")
+                ).split("=", 1)[1].strip('"')
+                if script_path.endswith("create_relay_station_map.py"):
+                    map_asset.parent.mkdir(parents=True, exist_ok=True)
+                    map_asset.write_text("fixture map", encoding="utf-8")
+                    self.write_generation_report(generation_report)
+                else:
+                    self.write_qa_report(qa_report, checks={"correct_map_open": True})
+                return SimpleNamespace(returncode=0)
+
+            result = MODULE.run_editor_map_qa(
+                engine, project, system="Windows", runner=fake_runner
+            )
 
         self.assertEqual(result, 5)
         self.assertEqual(len(calls), 2)

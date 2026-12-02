@@ -28,6 +28,19 @@ REQUIRED_GENERATED_ACTOR_LABELS = {
     "RS01_AUTO_Stalker_AI_NoAssignedMesh",
 }
 
+REQUIRED_QA_CHECKS = {
+    "correct_map_open",
+    "all_actors_inspectable",
+    "player_start",
+    "navmesh_bounds_volume",
+    "three_signal_terminals",
+    "two_battery_pickups",
+    "stalker_ai",
+    "required_generated_actors",
+    "unique_generated_actor_labels",
+    "required_generated_actor_classes",
+}
+
 
 def resolve_engine_root(
     explicit_root: Path | None,
@@ -295,14 +308,16 @@ def run_editor_map_qa(
         print("ERROR: structural-QA report must be a JSON object")
         return 5
     checks = qa.get("checks")
-    if (
-        qa.get("passed") is not True
-        or qa.get("map") != MAP_PACKAGE
-        or not isinstance(checks, dict)
-        or not checks
-        or not all(value is True for value in checks.values())
-    ):
+    if qa.get("passed") is not True or qa.get("map") != MAP_PACKAGE or not isinstance(checks, dict):
         print("ERROR: Relay Station structural QA did not pass; inspect Saved/RelayStation01_QA.json")
+        return 5
+
+    missing_checks = sorted(REQUIRED_QA_CHECKS.difference(checks))
+    if missing_checks:
+        print("ERROR: structural-QA report is missing required checks: " + ", ".join(missing_checks))
+        return 5
+    if not all(value is True for value in checks.values()):
+        print("ERROR: structural-QA report contains failed or non-boolean checks")
         return 5
 
     print(f"EDITOR QA PASSED: {MAP_OBJECT}")
