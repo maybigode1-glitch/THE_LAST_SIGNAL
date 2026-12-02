@@ -119,11 +119,12 @@ class UnrealEnvironmentTests(unittest.TestCase):
         qa_report = saved / MODULE.QA_REPORT_NAME
         return project, engine, editor_cmd, map_script, qa_script, map_asset, generation_report, qa_report
 
-    def write_generation_report(self, path: Path):
+    def write_generation_report(self, path: Path, *, map_package: str = MODULE.MAP_PACKAGE):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({
             "passed": True,
             "map": MODULE.MAP_OBJECT,
+            "map_package": map_package,
             "generated_actor_labels": sorted(MODULE.REQUIRED_GENERATED_ACTOR_LABELS),
         }), encoding="utf-8")
 
@@ -220,6 +221,20 @@ class UnrealEnvironmentTests(unittest.TestCase):
             def fake_runner(_command, check=False):
                 map_asset.parent.mkdir(parents=True, exist_ok=True)
                 map_asset.write_text("fixture map", encoding="utf-8")
+                return SimpleNamespace(returncode=0)
+
+            result = MODULE.run_editor_map_qa(engine, project, system="Windows", runner=fake_runner)
+
+        self.assertEqual(result, 4)
+
+    def test_editor_map_qa_rejects_wrong_generation_map_package(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            project, engine, _cmd, _map_script, _qa_script, map_asset, generation_report, _qa_report = self.make_editor_automation_fixture(Path(temporary))
+
+            def fake_runner(_command, check=False):
+                map_asset.parent.mkdir(parents=True, exist_ok=True)
+                map_asset.write_text("fixture map", encoding="utf-8")
+                self.write_generation_report(generation_report, map_package="/Game/Maps/Unexpected")
                 return SimpleNamespace(returncode=0)
 
             result = MODULE.run_editor_map_qa(engine, project, system="Windows", runner=fake_runner)
