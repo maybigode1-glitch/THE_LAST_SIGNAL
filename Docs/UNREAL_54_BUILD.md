@@ -52,7 +52,7 @@ A successful preflight alone is **not** a build. Only a successful `--build` inv
 Run this on a Windows UE 5.4 workstation to compile the editor target and then execute both Editor scripts:
 
 ~~~powershell
-py .\Scripts\\validate_unreal_environment.py --build-and-qa
+py Scripts\validate_unreal_environment.py --build-and-qa
 ~~~
 
 This mode launches `Engine/Binaries/Win64/UnrealEditor-Cmd.exe` twice with the UE 5.4 `-ExecutePythonScript` option: first for `Scripts/create_relay_station_map.py`, then for `Scripts/qa_relay_station.py`. The first run updates the startup-map setting and writes `Saved/RelayStation01_Generation.json` only after the `.umap` and project settings have been saved. The host script removes stale reports before each stage, verifies the generated `.umap` and generation marker, then requires a fresh `Saved/RelayStation01_QA.json` with every structural check passing.

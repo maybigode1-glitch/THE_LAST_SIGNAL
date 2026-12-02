@@ -252,10 +252,14 @@ def run_editor_map_qa(
     except (OSError, json.JSONDecodeError) as exc:
         print(f"ERROR: fresh map-generation report is missing or invalid: {exc}")
         return 4
+    if not isinstance(generated, dict):
+        print("ERROR: map-generation report must be a JSON object")
+        return 4
     generated_labels = generated.get("generated_actor_labels")
     if (
         generated.get("passed") is not True
         or generated.get("map") != MAP_OBJECT
+        or generated.get("map_package") != MAP_PACKAGE
         or not isinstance(generated_labels, list)
         or any(not isinstance(label, str) for label in generated_labels)
         or set(generated_labels) != REQUIRED_GENERATED_ACTOR_LABELS
@@ -286,6 +290,9 @@ def run_editor_map_qa(
         qa = json.loads(qa_report.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         print(f"ERROR: fresh structural-QA report is missing or invalid: {exc}")
+        return 5
+    if not isinstance(qa, dict):
+        print("ERROR: structural-QA report must be a JSON object")
         return 5
     checks = qa.get("checks")
     if (
