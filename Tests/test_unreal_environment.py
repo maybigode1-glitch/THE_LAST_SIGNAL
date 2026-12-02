@@ -100,6 +100,171 @@ class UnrealEnvironmentTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 MODULE.build_command(Path(temporary), Path(temporary) / "project.uproject", system="Plan9")
 
+    def make_editor_automation_fixture(self, root: Path):
+        project = root / "THE_LAST_SIGNAL.uproject"
+        project.write_text(json.dumps({"EngineAssociation": "5.4"}), encoding="utf-8")
+        engine = root / "UE"
+        editor_cmd = engine / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe"
+        editor_cmd.parent.mkdir(parents=True)
+        editor_cmd.write_text("", encoding="utf-8")
+        scripts = root / "Scripts"
+        scripts.mkdir()
+        map_script = scripts / "create_relay_station_map.py"
+        qa_script = scripts / "qa_relay_station.py"
+        map_script.write_text("# fixture\\n", encoding="utf-8")
+        qa_script.write_text("# fixture\\n", encoding="utf-8")
+        saved = root / "Saved"
+        map_asset = root / "Content/Maps/LVL_RelayStation01.umap"
+        generation_report = saved / MODULE.GENERATION_REPORT_NAME
+        qa_report = saved / MODULE.QA_REPORT_NAME
+        return project, engine, editor_cmd, map_script, qa_script, map_asset, generation_report, qa_report
+
+    def write_generation_report(self, path: Path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({
+            "passed": True,
+            "map": MODULE.MAP_OBJECT,
+            "generated_actor_labels": sorted(MODULE.REQUIRED_GENERATED_ACTOR_LABELS),
+        }), encoding="utf-8")
+
+    def write_qa_report(self, path: Path, *, passed: bool = True):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({
+            "passed": passed,
+            "map": MODULE.MAP_PACKAGE,
+            "checks": {"correct_map_open": passed, "all_actors_inspectable": passed},
+        }), encoding="utf-8")
+
+    def test_editor_script_command_keeps_project_and_script_paths_in_single_arguments(self):
+        with tempfile.TemporaryDirectory(prefix="project with spaces ") as temporary:
+            root = Path(temporary)
+            editor_cmd = root / "UE/Engine/Binaries/Win64/UnrealEditor-Cmd.exe"
+            project = root / "THE_LAST_SIGNAL.uproject"
+            script = root / "Scripts/create_relay_station_map.py"
+            command = MODULE.editor_script_command(editor_cmd, project, script)
+        self.assertEqual(command[0], str(editor_cmd.resolve()))
+        self.assertEqual(command[1], str(project.resolve()))
+        self.assertEqual(command[2], f'-ExecutePythonScript="{script.resolve()}"')
+
+    def test_editor_map_qa_runs_generation_then_qa_and_checks_fresh_reports(self):
+        with tempfile.TemporaryDirectory(prefix="project with spaces ") as temporary:
+            project, engine, _cmd, map_script, qa_script, map_asset, generation_report, qa_report = self.make_editor_automation_fixture(Path(temporary))
+            calls = []
+
+            def fake_runner(command, check=False):
+                calls.append((command, check))
+                script_arg = next(arg for arg in command if arg.startswith("-ExecutePythonScript="))
+                script_path = script_arg.split("=", 1)[1].strip('"')
+                if script_path.endswith("create_relay_station_map.py"):
+                    map_asset.parent.mkdir(parents=True, exist_ok=True)
+                    map_asset.write_text("fixture map", encoding="utf-8")
+                    self.write_generation_report(generation_report)
+                else:
+                    self.write_qa_report(qa_report)
+                return SimpleNamespace(returncode=0)
+
+            result = MODULE.run_editor_map_qa(engine, project, system="Windows", runner=fake_runner)
+
+        self.assertEqual(result, 0)
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(all(check is False for _command, check in calls))
+        self.assertEqual(calls[0][0][2], f'-ExecutePythonScript="{map_script.resolve()}"')
+        self.assertEqual(calls[1][0][2], f'-ExecutePythonScript="{qa_script.resolve()}"')
+
+    def test_editor_map_qa_clears_stale_reports_before_each_editor_process(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            project, engine, _cmd, _map_script, _qa_script, map_asset, generation_report, qa_report = self.make_editor_automation_fixture(Path(temporary))
+            generation_report.parent.mkdir(parents=True, exist_ok=True)
+            generation_report.write_text('{"passed":true}', encoding="utf-8")
+            qa_report.write_text('{"passed":true}', encoding="utf-8")
+            calls = []
+
+            def fake_runner(command, check=False):
+                calls.append(command)
+                script_arg = next(arg for arg in command if arg.startswith("-ExecutePythonScript="))
+                script_path = script_arg.split("=", 1)[1].strip('"')
+                if script_path.endswith("create_relay_station_map.py"):
+                    self.assertFalse(generation_report.exists())
+                    self.assertFalse(qa_report.exists())
+                    map_asset.parent.mkdir(parents=True, exist_ok=True)
+                    map_asset.write_text("fixture map", encoding="utf-8")
+                    self.write_generation_report(generation_report)
+                else:
+                    self.assertFalse(qa_report.exists())
+                    self.write_qa_report(qa_report)
+                return SimpleNamespace(returncode=0)
+
+            result = MODULE.run_editor_map_qa(engine, project, system="Windows", runner=fake_runner)
+
+        self.assertEqual(result, 0)
+        self.assertEqual(len(calls), 2)
+
+    def test_editor_map_qa_stops_when_generation_process_fails(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            project, engine, _cmd, _map_script, _qa_script, _map_asset, _generation_report, _qa_report = self.make_editor_automation_fixture(Path(temporary))
+            calls = []
+
+            def fake_runner(command, check=False):
+                calls.append(command)
+                return SimpleNamespace(returncode=7)
+
+            result = MODULE.run_editor_map_qa(engine, project, system="Windows", runner=fake_runner)
+
+        self.assertEqual(result, 7)
+        self.assertEqual(len(calls), 1)
+
+    def test_editor_map_qa_rejects_missing_generation_marker(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            project, engine, _cmd, _map_script, _qa_script, map_asset, _generation_report, _qa_report = self.make_editor_automation_fixture(Path(temporary))
+
+            def fake_runner(_command, check=False):
+                map_asset.parent.mkdir(parents=True, exist_ok=True)
+                map_asset.write_text("fixture map", encoding="utf-8")
+                return SimpleNamespace(returncode=0)
+
+            result = MODULE.run_editor_map_qa(engine, project, system="Windows", runner=fake_runner)
+
+        self.assertEqual(result, 4)
+
+    def test_editor_map_qa_rejects_failed_json_even_when_editor_exits_zero(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            project, engine, _cmd, _map_script, _qa_script, map_asset, generation_report, qa_report = self.make_editor_automation_fixture(Path(temporary))
+            calls = []
+
+            def fake_runner(command, check=False):
+                calls.append(command)
+                script_arg = next(arg for arg in command if arg.startswith("-ExecutePythonScript="))
+                script_path = script_arg.split("=", 1)[1].strip('"')
+                if script_path.endswith("create_relay_station_map.py"):
+                    map_asset.parent.mkdir(parents=True, exist_ok=True)
+                    map_asset.write_text("fixture map", encoding="utf-8")
+                    self.write_generation_report(generation_report)
+                else:
+                    self.write_qa_report(qa_report, passed=False)
+                return SimpleNamespace(returncode=0)
+
+            result = MODULE.run_editor_map_qa(engine, project, system="Windows", runner=fake_runner)
+
+        self.assertEqual(result, 5)
+        self.assertEqual(len(calls), 2)
+
+    def test_editor_map_qa_rejects_missing_editor_cmd_before_launch(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            project, engine, editor_cmd, _map_script, _qa_script, _map_asset, _generation_report, _qa_report = self.make_editor_automation_fixture(Path(temporary))
+            editor_cmd.unlink()
+            calls = []
+            result = MODULE.run_editor_map_qa(
+                engine, project, system="Windows",
+                runner=lambda *args, **kwargs: calls.append(args) or SimpleNamespace(returncode=0),
+            )
+        self.assertEqual(result, 2)
+        self.assertEqual(calls, [])
+
+    def test_editor_map_qa_rejects_non_windows_hosts(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            with self.assertRaisesRegex(ValueError, "requires Windows"):
+                MODULE.run_editor_map_qa(Path(temporary), Path(temporary) / "project.uproject", system="Linux")
+
     def test_build_runner_returns_unrealbuildtool_exit_code(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

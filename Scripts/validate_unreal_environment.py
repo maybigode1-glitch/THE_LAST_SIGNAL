@@ -13,6 +13,20 @@ from typing import Callable, Mapping
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_PROJECT = ROOT / "THE_LAST_SIGNAL.uproject"
+MAP_PACKAGE = "/Game/Maps/LVL_RelayStation01"
+MAP_OBJECT = MAP_PACKAGE + ".LVL_RelayStation01"
+GENERATION_REPORT_NAME = "RelayStation01_Generation.json"
+QA_REPORT_NAME = "RelayStation01_QA.json"
+REQUIRED_GENERATED_ACTOR_LABELS = {
+    "RS01_AUTO_PlayerStart_WestEntrance",
+    "RS01_AUTO_NavMeshBounds_RelayStation",
+    "RS01_AUTO_TerminalA",
+    "RS01_AUTO_TerminalB",
+    "RS01_AUTO_PrimaryUplink",
+    "RS01_AUTO_BatteryA",
+    "RS01_AUTO_BatteryB",
+    "RS01_AUTO_Stalker_AI_NoAssignedMesh",
+}
 
 
 def resolve_engine_root(
@@ -161,11 +175,143 @@ def run_editor_build(
     return int(result.returncode)
 
 
+
+def editor_script_command(editor_cmd: Path, project_file: Path, script_file: Path) -> list[str]:
+    """Build a safe argv for UnrealEditor's documented ExecutePythonScript option."""
+    return [
+        str(editor_cmd.expanduser().resolve()),
+        str(project_file.expanduser().resolve()),
+        f'-ExecutePythonScript="{script_file.expanduser().resolve()}"',
+    ]
+
+
+def run_editor_map_qa(
+    engine_root: Path,
+    project_file: Path,
+    *,
+    system: str | None = None,
+    runner: Callable[..., subprocess.CompletedProcess] = subprocess.run,
+) -> int:
+    """Generate Relay Station 01 and run structural QA through UnrealEditor-Cmd.
+
+    The command-line Editor loads the configured startup map before executing each
+    script. The generator updates that map setting and writes a fresh generation
+    marker; a second Editor process then runs QA against the saved level.
+    """
+    host = platform.system() if system is None else system
+    if host != "Windows":
+        raise ValueError("--build-and-qa currently requires Windows and UnrealEditor-Cmd.exe")
+
+    project = project_file.expanduser().resolve()
+    engine = engine_root.expanduser().resolve()
+    editor_cmd = engine / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe"
+    scripts_dir = project.parent / "Scripts"
+    map_script = scripts_dir / "create_relay_station_map.py"
+    qa_script = scripts_dir / "qa_relay_station.py"
+    map_asset = project.parent / "Content/Maps/LVL_RelayStation01.umap"
+    saved_dir = project.parent / "Saved"
+    generation_report = saved_dir / GENERATION_REPORT_NAME
+    qa_report = saved_dir / QA_REPORT_NAME
+
+    for required_path, description in (
+        (project, "project descriptor"),
+        (editor_cmd, "UnrealEditor-Cmd.exe"),
+        (map_script, "Relay Station map-generation script"),
+        (qa_script, "Relay Station structural-QA script"),
+    ):
+        if not required_path.is_file():
+            print(f"ERROR: {description} not found: {required_path}")
+            return 2
+
+    try:
+        saved_dir.mkdir(parents=True, exist_ok=True)
+        generation_report.unlink(missing_ok=True)
+        qa_report.unlink(missing_ok=True)
+    except OSError as exc:
+        print(f"ERROR: cannot clear stale Editor reports: {exc}")
+        return 2
+
+    generation_command = editor_script_command(editor_cmd, project, map_script)
+    print("Running Unreal Editor Relay Station map generation:")
+    print(subprocess.list2cmdline(generation_command))
+    try:
+        generation_result = runner(generation_command, check=False)
+    except OSError as exc:
+        print(f"ERROR: could not launch UnrealEditor-Cmd for map generation: {exc}")
+        return 6
+    generation_exit = int(generation_result.returncode)
+    if generation_exit != 0:
+        print(f"ERROR: map-generation Editor process exited with {generation_exit}")
+        return generation_exit
+
+    if not map_asset.is_file():
+        print(f"ERROR: generated map asset was not saved: {map_asset}")
+        return 3
+    try:
+        generated = json.loads(generation_report.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"ERROR: fresh map-generation report is missing or invalid: {exc}")
+        return 4
+    generated_labels = generated.get("generated_actor_labels")
+    if (
+        generated.get("passed") is not True
+        or generated.get("map") != MAP_OBJECT
+        or not isinstance(generated_labels, list)
+        or any(not isinstance(label, str) for label in generated_labels)
+        or set(generated_labels) != REQUIRED_GENERATED_ACTOR_LABELS
+    ):
+        print("ERROR: map-generation report does not match the expected saved map/actor contract")
+        return 4
+
+    try:
+        qa_report.unlink(missing_ok=True)
+    except OSError as exc:
+        print(f"ERROR: cannot clear stale structural-QA report: {exc}")
+        return 2
+
+    qa_command = editor_script_command(editor_cmd, project, qa_script)
+    print("Running Unreal Editor Relay Station structural QA:")
+    print(subprocess.list2cmdline(qa_command))
+    try:
+        qa_result = runner(qa_command, check=False)
+    except OSError as exc:
+        print(f"ERROR: could not launch UnrealEditor-Cmd for structural QA: {exc}")
+        return 6
+    qa_exit = int(qa_result.returncode)
+    if qa_exit != 0:
+        print(f"ERROR: structural-QA Editor process exited with {qa_exit}")
+        return qa_exit
+
+    try:
+        qa = json.loads(qa_report.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"ERROR: fresh structural-QA report is missing or invalid: {exc}")
+        return 5
+    checks = qa.get("checks")
+    if (
+        qa.get("passed") is not True
+        or qa.get("map") != MAP_PACKAGE
+        or not isinstance(checks, dict)
+        or not checks
+        or not all(value is True for value in checks.values())
+    ):
+        print("ERROR: Relay Station structural QA did not pass; inspect Saved/RelayStation01_QA.json")
+        return 5
+
+    print(f"EDITOR QA PASSED: {MAP_OBJECT}")
+    print(f"Generation report: {generation_report}")
+    print(f"Structural QA report: {qa_report}")
+    print("Scope: saved map and Editor-world structure only; no NavMesh/runtime/package test was performed.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", type=Path, default=DEFAULT_PROJECT)
     parser.add_argument("--engine-root", type=Path, help="UE 5.4 installation root (contains Engine/Build/Build.version)")
-    parser.add_argument("--build", action="store_true", help="run UnrealBuildTool for TheLastSignalEditor after preflight succeeds")
+    build_group = parser.add_mutually_exclusive_group()
+    build_group.add_argument("--build", action="store_true", help="run UnrealBuildTool for TheLastSignalEditor after preflight succeeds")
+    build_group.add_argument("--build-and-qa", action="store_true", help="build the editor target, generate Relay Station 01, and verify structural QA (Windows only)")
     parser.add_argument("--configuration", choices=("Development", "DebugGame"), default="Development")
     parser.add_argument("--json", action="store_true", help="print the preflight report as JSON")
     args = parser.parse_args(argv)
@@ -190,6 +336,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.build:
         assert engine_root is not None
         return run_editor_build(engine_root, args.project, configuration=args.configuration)
+
+    if args.build_and_qa:
+        assert engine_root is not None
+        if platform.system() != "Windows":
+            print("ERROR: --build-and-qa currently requires Windows and UnrealEditor-Cmd.exe")
+            return 2
+        build_exit = run_editor_build(engine_root, args.project, configuration=args.configuration)
+        if build_exit != 0:
+            return build_exit
+        return run_editor_map_qa(engine_root, args.project)
 
     if not args.json:
         print("Preflight passed. No Unreal build or Editor launch was performed; use --build to compile the editor target.")

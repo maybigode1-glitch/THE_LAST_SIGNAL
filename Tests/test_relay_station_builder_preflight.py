@@ -3,6 +3,7 @@
 These tests use a narrow Unreal Python API double. They do not execute Unreal Editor.
 """
 import ast
+import json
 import importlib.util
 import sys
 import tempfile
@@ -32,9 +33,12 @@ def load_builder(fake_unreal):
     return module
 
 
-def make_fake_unreal(events, missing_class=None):
+def make_fake_unreal(events, missing_class=None, saved_dir=None):
     fake = types.ModuleType("unreal")
-    fake.Paths = types.SimpleNamespace(project_dir=lambda: tempfile.gettempdir())
+    fake.Paths = types.SimpleNamespace(
+        project_dir=lambda: tempfile.gettempdir(),
+        project_saved_dir=lambda: str(saved_dir or tempfile.gettempdir()),
+    )
     fake.StaticMeshActor = object()
     fake.PlayerStart = object()
     fake.load_object = lambda *_args: object()
@@ -105,6 +109,19 @@ class RelayStationBuilderPreflightTests(unittest.TestCase):
 
         self.assertEqual(events, ["RS01_AUTO_TerminalA"])
 
+    def test_generation_report_contains_the_expected_map_and_actor_contract(self):
+        events = []
+        with tempfile.TemporaryDirectory() as temporary:
+            fake = make_fake_unreal(events, saved_dir=temporary)
+            builder = load_builder(fake)
+            report_path = Path(builder.write_generation_report())
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+        self.assertEqual(report_path.name, "RelayStation01_Generation.json")
+        self.assertTrue(report["passed"])
+        self.assertEqual(report["map"], "/Game/Maps/LVL_RelayStation01.LVL_RelayStation01")
+        self.assertEqual(report["map_package"], "/Game/Maps/LVL_RelayStation01")
+        self.assertEqual(len(report["generated_actor_labels"]), 8)
+
     def test_project_startup_settings_are_written_only_after_level_and_asset_save(self):
         tree = ast.parse(BUILDER_PATH.read_text(encoding="utf-8"))
         build_level = next(
@@ -119,15 +136,17 @@ class RelayStationBuilderPreflightTests(unittest.TestCase):
             name = function.attr if isinstance(function, ast.Attribute) else (
                 function.id if isinstance(function, ast.Name) else None
             )
-            if name in {"save_current_level", "save_asset", "update_ini_section"}:
+            if name in {"save_current_level", "save_asset", "update_ini_section", "write_generation_report"}:
                 call_lines.setdefault(name, []).append(node.lineno)
 
         level_save = min(call_lines["save_current_level"])
         asset_save = min(call_lines["save_asset"])
         config_updates = call_lines["update_ini_section"]
+        generation_report = min(call_lines["write_generation_report"])
         self.assertLess(level_save, asset_save)
         self.assertTrue(config_updates)
         self.assertTrue(all(line > asset_save for line in config_updates))
+        self.assertGreater(generation_report, max(config_updates))
 
 
 if __name__ == "__main__":

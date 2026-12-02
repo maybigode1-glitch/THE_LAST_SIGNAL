@@ -59,6 +59,8 @@ class RelayStationBuilderContractTests(unittest.TestCase):
         self.assertEqual(builder_prefix, qa_prefix)
 
         required = assigned_literal(qa_tree, "REQUIRED_GENERATED_ACTOR_CLASSES")
+        generation_labels = set(assigned_literal(builder_tree, "REQUIRED_GENERATED_ACTOR_LABELS"))
+        self.assertEqual(generation_labels, set(required))
         self.assertTrue(required)
         loaded_classes = loaded_class_paths(builder_tree)
         label_positions = {"spawn_actor": (3, 0), "spawn_interactable": (2, 0)}

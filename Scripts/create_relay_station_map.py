@@ -5,6 +5,7 @@ Run via Tools > Execute Python Script, or the Output Log command:
 
 This must run inside the Unreal Editor; regular system Python cannot create .umap assets.
 """
+import json
 import os
 import unreal
 
@@ -13,6 +14,17 @@ MAP_NAME = "LVL_RelayStation01"
 MAP_ASSET = MAP_DIR + "/" + MAP_NAME
 MAP_OBJECT = MAP_ASSET + "." + MAP_NAME
 GENERATED_PREFIX = "RS01_AUTO_"
+GENERATION_REPORT_NAME = "RelayStation01_Generation.json"
+REQUIRED_GENERATED_ACTOR_LABELS = (
+    "RS01_AUTO_PlayerStart_WestEntrance",
+    "RS01_AUTO_NavMeshBounds_RelayStation",
+    "RS01_AUTO_TerminalA",
+    "RS01_AUTO_TerminalB",
+    "RS01_AUTO_PrimaryUplink",
+    "RS01_AUTO_BatteryA",
+    "RS01_AUTO_BatteryB",
+    "RS01_AUTO_Stalker_AI_NoAssignedMesh",
+)
 PROJECT_DIR = unreal.Paths.project_dir()
 DEFAULT_ENGINE_INI = os.path.join(PROJECT_DIR, "Config", "DefaultEngine.ini")
 
@@ -60,6 +72,24 @@ def update_ini_section(file_path, section_name, values):
     os.makedirs(os.path.dirname(file_path), exist_ok=True)
     with open(file_path, "w", encoding="utf-8", newline="\n") as handle:
         handle.write("\n".join(lines) + "\n")
+
+
+def write_generation_report():
+    """Write a fresh success marker only after the map and project defaults are saved."""
+    report = {
+        "passed": True,
+        "map": MAP_OBJECT,
+        "map_package": MAP_ASSET,
+        "generated_actor_labels": sorted(REQUIRED_GENERATED_ACTOR_LABELS),
+        "scope": "Map save and startup configuration only; actor structure is checked by qa_relay_station.py.",
+    }
+    report_path = os.path.join(unreal.Paths.project_saved_dir(), GENERATION_REPORT_NAME)
+    os.makedirs(os.path.dirname(report_path), exist_ok=True)
+    with open(report_path, "w", encoding="utf-8") as handle:
+        json.dump(report, handle, indent=2, sort_keys=True)
+        handle.write("\\n")
+    log("Generation report: " + report_path)
+    return report_path
 
 
 def preflight_assets():
@@ -257,6 +287,7 @@ def build_level():
         {"RuntimeGeneration": "Dynamic"},
     )
 
+    write_generation_report()
     log("SUCCESS: saved " + MAP_OBJECT)
     log("PlayerStart, NavMeshBoundsVolume, 3 terminals, 2 batteries, stalker AI, and map defaults are configured.")
     log("Check the green NavMesh visualization with P. If absent, use Build > Build Paths.")

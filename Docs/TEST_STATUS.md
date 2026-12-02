@@ -34,7 +34,8 @@
 - [x] PythonScriptPlugin and EditorScriptingUtilities enabled in the project descriptor.
 - [x] First-area automation guide and repository validator/test coverage.
 - [x] Unreal Editor structural QA script for the generated Relay Station map, with a JSON report and explicit pass/fail checks.
-- [x] UE 5.4 workstation preflight utility checks the project association, installed engine version, host Build launcher, and Editor executable; nine fixture-based Python regressions cover matching/mismatched installations and editor-target command construction.
+- [x] UE 5.4 workstation preflight utility checks the project association, installed engine version, host Build launcher, and Editor executable; fixture-based Python regressions cover matching/mismatched installations and editor-target command construction.
+- [x] Windows `--build-and-qa` orchestration builds the editor target, runs map generation and structural QA through `UnrealEditor-Cmd.exe`, and requires fresh generation/QA reports plus the saved `.umap`; fixture tests cover command arguments, process ordering, stale-report removal, and failure paths. A real UE 5.4 execution is still pending.
 - [x] Offline unit tests for the Editor QA report logic: passing actor set, missing stalker, wrong map, and missing required generated labels.
 - [x] Offline QA regression tests for duplicate generated labels, required labels assigned to unexpected actor classes, and actor class/label inspection failures; all failures are recorded in the JSON report.
 - [x] AST-based contract test verifies that the map builder creates exactly the eight QA-required generated actors with their expected Unreal class names.
@@ -49,7 +50,7 @@
 - [x] Cross-platform native CI: [GitHub Actions #230](https://github.com/maybigode1-glitch/THE_LAST_SIGNAL/actions/runs/46605077983) passed on Ubuntu/GCC and Windows/MSVC; each job passed all 60 Python tests and all eight CTest executables. Linux retained UBSan and Windows used `/W4 /WX /permissive-`. Run #229 first exposed two path-separator assumptions in simulated Linux/macOS preflight tests on Windows; `Path.as_posix()` normalization fixed them before #230.
 
 ## Validation still pending
-- [ ] On a UE 5.4 workstation, run `python Scripts/validate_unreal_environment.py --json` and then `python Scripts/validate_unreal_environment.py --build`; record the actual UnrealBuildTool result.
+- [ ] On a Windows UE 5.4 workstation, run `py Scripts/validate_unreal_environment.py --build-and-qa`; preserve the actual UnrealBuildTool/Editor logs, `Saved/RelayStation01_Generation.json`, and `Saved/RelayStation01_QA.json`.
 - [ ] Run `Scripts/qa_relay_station.py` inside Unreal Editor after generating the map; inspect `Saved/RelayStation01_QA.json`.
 - [ ] Generate project files and compile with UnrealBuildTool on UE 5.4.
 - [ ] Run `Scripts/create_relay_station_map.py` inside Unreal Editor and verify that the `.umap` is saved.

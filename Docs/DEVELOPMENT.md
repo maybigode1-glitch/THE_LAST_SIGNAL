@@ -2,12 +2,12 @@
 
 ## Repository CI lane
 
-GitHub Actions uses an Ubuntu runner, Python 3.12, CMake, and the system GCC compiler for checks that do not require Unreal Engine.
+GitHub Actions uses Ubuntu/GCC and Windows/MSVC runners with Python 3.12 and CMake for checks that do not require Unreal Engine.
 
 ## What CI verifies
 
 - `Scripts/validate_project.py` checks the project descriptor, required repository files, and basic Unreal project metadata.
-- `Scripts/validate_unreal_environment.py` checks a configured local Unreal Engine 5.4 installation (version metadata, Build launcher, and Editor executable); nine Python tests use temporary fixture installations to verify detection and build-command construction without claiming a real engine build.
+- `Scripts/validate_unreal_environment.py` checks a configured local Unreal Engine 5.4 installation (version metadata, Build launcher, and Editor executable); fixture tests cover detection, build-command construction, and the Windows command-line map-generation/QA orchestration without claiming a real engine run.
 - `python -m unittest discover -s Tests -v` runs the complete Python regression suite. It includes project metadata checks, INI-helper behavior, mocked Unreal Editor QA behavior, map-builder/QA actor contracts, map-builder preflight/cleanup contracts, source-contract regressions, and UE 5.4 preflight fixtures. These tests do not execute Unreal Editor.
 - CMake builds eight standalone C++17 regression executables from the exact pure helper headers used by the game source. CTest runs all eight executables.
 - Every native target uses `-Wall -Wextra -Werror -pedantic` with GCC/Clang, or `/W4 /WX /permissive-` with MSVC. UndefinedBehaviorSanitizer is enabled by default for GCC/Clang and omitted for MSVC.
@@ -49,7 +49,7 @@ The CMake project has no Unreal Engine dependency. On MSVC, the same targets use
 
 Set `UE54_ROOT` to the Unreal Engine installation directory (the directory that contains `Engine/Build/Build.version`). Then follow [the UE 5.4 build and Editor checklist](UNREAL_54_BUILD.md).
 
-The optional preflight `--build` mode invokes the host platform's UnrealBuildTool launcher for the `TheLastSignalEditor` target. It returns the build process exit code. The utility does not launch the Editor, create a map, run gameplay, or package Windows.
+The optional `--build` mode invokes the host platform's UnrealBuildTool launcher for the `TheLastSignalEditor` target. On Windows, `--build-and-qa` additionally invokes `UnrealEditor-Cmd.exe` to generate Relay Station 01 and verify a fresh structural-QA JSON report. These commands require a real UE 5.4 installation; the fixture tests do not execute either Unreal process. The Editor QA mode does not test navigation quality, gameplay, or packaging.
 
 ## Future Unreal validation
 

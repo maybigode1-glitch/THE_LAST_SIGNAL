@@ -47,7 +47,21 @@ The script invokes the installed engine's Build launcher for `TheLastSignalEdito
 
 A successful preflight alone is **not** a build. Only a successful `--build` invocation proves that this target compiled in that specific local environment. This utility does not launch the Editor, generate project files, execute Python inside Unreal, create a .umap, run Play-in-Editor, or package the game.
 
-## 3. Generate and structurally inspect Relay Station 01
+## 3. Run map generation and structural QA from the Windows command line
+
+Run this on a Windows UE 5.4 workstation to compile the editor target and then execute both Editor scripts:
+
+~~~powershell
+py .\Scripts\\validate_unreal_environment.py --build-and-qa
+~~~
+
+This mode launches `Engine/Binaries/Win64/UnrealEditor-Cmd.exe` twice with the UE 5.4 `-ExecutePythonScript` option: first for `Scripts/create_relay_station_map.py`, then for `Scripts/qa_relay_station.py`. The first run updates the startup-map setting and writes `Saved/RelayStation01_Generation.json` only after the `.umap` and project settings have been saved. The host script removes stale reports before each stage, verifies the generated `.umap` and generation marker, then requires a fresh `Saved/RelayStation01_QA.json` with every structural check passing.
+
+Epic documents this command-line Editor scripting mode for UE 5.4 and notes that the Python Editor Script and Editor Scripting Utilities plugins must be enabled; both are enabled in this project: [Scripting the Unreal Editor Using Python — UE 5.4](https://dev.epicgames.com/documentation/en-us/unreal-engine/scripting-the-unreal-editor-using-python?application_version=5.4).
+
+This orchestration currently supports Windows only. It proves that the Editor scripts ran and the structural report passed; it does not prove NavMesh quality, collision behavior, gameplay, or packaging. Inspect the Editor logs and both JSON reports if it fails.
+
+## 4. Generate and structurally inspect Relay Station 01 manually
 
 After the Editor target compiles:
 
@@ -60,7 +74,7 @@ After the Editor target compiles:
 
 The Python API-double tests in repository CI do not execute any of these Editor operations.
 
-## 4. Runtime and packaging gate
+## 5. Runtime and packaging gate
 
 Before calling the vertical slice playable, perform and record an actual Play-in-Editor pass:
 

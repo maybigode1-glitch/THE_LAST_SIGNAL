@@ -85,7 +85,7 @@ def validate_repository(root: Path) -> list[str]:
     automation = root / "Scripts/create_relay_station_map.py"
     if automation.is_file():
         source = automation.read_text(encoding="utf-8")
-        for token in ("LVL_RelayStation01", "PlayerStart", "NavMeshBoundsVolume", "GameDefaultMap", "EditorStartupMap", "save_current_level", "RuntimeGeneration", "Dynamic", "SignalBatteryPickup", "SignalInteractable", "SignalStalker"):
+        for token in ("LVL_RelayStation01", "PlayerStart", "NavMeshBoundsVolume", "GameDefaultMap", "EditorStartupMap", "save_current_level", "RuntimeGeneration", "Dynamic", "SignalBatteryPickup", "SignalInteractable", "SignalStalker", "GENERATION_REPORT_NAME", "write_generation_report"):
             if token not in source:
                 errors.append(f"Scripts/create_relay_station_map.py missing expected element: {token}")
     qa_script = root / "Scripts/qa_relay_station.py"
@@ -97,7 +97,7 @@ def validate_repository(root: Path) -> list[str]:
     environment_script = root / "Scripts/validate_unreal_environment.py"
     if environment_script.is_file():
         source = environment_script.read_text(encoding="utf-8")
-        for token in ("UE54_ROOT", "Engine/Build/Build.version", "EngineAssociation", "TheLastSignalEditor", "--build", "inspect_environment"):
+        for token in ("UE54_ROOT", "Engine/Build/Build.version", "EngineAssociation", "TheLastSignalEditor", "--build", "--build-and-qa", "UnrealEditor-Cmd.exe", "-ExecutePythonScript=", "run_editor_map_qa", "inspect_environment"):
             if token not in source:
                 errors.append(f"Scripts/validate_unreal_environment.py missing expected element: {token}")
         try:
