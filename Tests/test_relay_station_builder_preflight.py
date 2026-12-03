@@ -114,6 +114,9 @@ class RelayStationBuilderPreflightTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             fake = make_fake_unreal(events, saved_dir=temporary)
             builder = load_builder(fake)
+            fake.EditorLevelLibrary.get_all_level_actors = lambda: [
+                _Actor(label) for label in builder.REQUIRED_GENERATED_ACTOR_LABELS
+            ]
             report_path = Path(builder.write_generation_report())
             report = json.loads(report_path.read_text(encoding="utf-8"))
         self.assertEqual(report_path.name, "RelayStation01_Generation.json")
@@ -121,6 +124,29 @@ class RelayStationBuilderPreflightTests(unittest.TestCase):
         self.assertEqual(report["map"], "/Game/Maps/LVL_RelayStation01.LVL_RelayStation01")
         self.assertEqual(report["map_package"], "/Game/Maps/LVL_RelayStation01")
         self.assertEqual(len(report["generated_actor_labels"]), 8)
+
+    def test_generation_report_rejects_missing_actual_generated_actor(self):
+        events = []
+        with tempfile.TemporaryDirectory() as temporary:
+            fake = make_fake_unreal(events, saved_dir=temporary)
+            builder = load_builder(fake)
+            labels = sorted(builder.REQUIRED_GENERATED_ACTOR_LABELS)[:-1]
+            fake.EditorLevelLibrary.get_all_level_actors = lambda: [_Actor(label) for label in labels]
+            with self.assertRaisesRegex(RuntimeError, "Generated actor label contract failed"):
+                builder.write_generation_report()
+
+    def test_generation_report_fails_closed_when_actor_label_cannot_be_read(self):
+        class BrokenActor:
+            def get_actor_label(self):
+                raise RuntimeError("label unavailable")
+
+        events = []
+        with tempfile.TemporaryDirectory() as temporary:
+            fake = make_fake_unreal(events, saved_dir=temporary)
+            builder = load_builder(fake)
+            fake.EditorLevelLibrary.get_all_level_actors = lambda: [BrokenActor()]
+            with self.assertRaisesRegex(RuntimeError, "Cannot inspect generated actors"):
+                builder.write_generation_report()
 
     def test_project_startup_settings_are_written_only_after_level_and_asset_save(self):
         tree = ast.parse(BUILDER_PATH.read_text(encoding="utf-8"))
