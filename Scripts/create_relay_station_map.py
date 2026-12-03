@@ -75,13 +75,41 @@ def update_ini_section(file_path, section_name, values):
 
 
 def write_generation_report():
-    """Write a fresh success marker only after the map and project defaults are saved."""
+    """Report the generated actors actually present after the map and defaults are saved."""
+    actual_labels = []
+    inspection_errors = []
+    for index, actor in enumerate(unreal.EditorLevelLibrary.get_all_level_actors()):
+        try:
+            label = actor.get_actor_label()
+        except Exception as exc:
+            inspection_errors.append(str(index) + ": " + str(exc))
+            continue
+        if label.startswith(GENERATED_PREFIX):
+            actual_labels.append(label)
+
+    if inspection_errors:
+        raise RuntimeError(
+            "Cannot inspect generated actors for the generation report: "
+            + "; ".join(inspection_errors)
+        )
+    expected_labels = set(REQUIRED_GENERATED_ACTOR_LABELS)
+    actual_set = set(actual_labels)
+    if actual_set != expected_labels or len(actual_labels) != len(expected_labels):
+        missing = sorted(expected_labels - actual_set)
+        unexpected = sorted(actual_set - expected_labels)
+        raise RuntimeError(
+            "Generated actor label contract failed; missing: "
+            + ", ".join(missing)
+            + "; unexpected: "
+            + ", ".join(unexpected)
+        )
+
     report = {
         "passed": True,
         "map": MAP_OBJECT,
         "map_package": MAP_ASSET,
-        "generated_actor_labels": sorted(REQUIRED_GENERATED_ACTOR_LABELS),
-        "scope": "Map save and startup configuration only; actor structure is checked by qa_relay_station.py.",
+        "generated_actor_labels": sorted(actual_labels),
+        "scope": "Saved map and actual generated actor labels; actor classes and structural checks are verified by qa_relay_station.py.",
     }
     report_path = os.path.join(unreal.Paths.project_saved_dir(), GENERATION_REPORT_NAME)
     os.makedirs(os.path.dirname(report_path), exist_ok=True)
