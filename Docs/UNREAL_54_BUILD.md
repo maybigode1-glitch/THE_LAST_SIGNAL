@@ -59,7 +59,7 @@ This mode launches `Engine/Binaries/Win64/UnrealEditor-Cmd.exe` twice with the U
 
 Epic documents this command-line Editor scripting mode for UE 5.4 and notes that the Python Editor Script and Editor Scripting Utilities plugins must be enabled; both are enabled in this project: [Scripting the Unreal Editor Using Python — UE 5.4](https://dev.epicgames.com/documentation/en-us/unreal-engine/scripting-the-unreal-editor-using-python?application_version=5.4).
 
-This orchestration currently supports Windows only. It proves that the Editor scripts ran and the structural report passed; it does not prove NavMesh quality, collision behavior, gameplay, or packaging. Inspect the Editor logs and both JSON reports if it fails.
+Before starting the potentially expensive UnrealBuildTool compile, `--build-and-qa` now also checks that `Engine/Binaries/Win64/UnrealEditor-Cmd.exe` exists. If it is absent, the command exits with code 2 without starting the build. This avoids compiling successfully only to discover that the command-line Editor required for generation/QA is missing.\n\nThis orchestration currently supports Windows only. It proves that the Editor scripts ran and the structural report passed; it does not prove NavMesh quality, collision behavior, gameplay, or packaging. Inspect the Editor logs and both JSON reports if it fails.
 
 ## 4. Generate and structurally inspect Relay Station 01 manually
 
