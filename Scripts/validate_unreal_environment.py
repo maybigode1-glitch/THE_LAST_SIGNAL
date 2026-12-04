@@ -364,6 +364,11 @@ def main(argv: list[str] | None = None) -> int:
         if platform.system() != "Windows":
             print("ERROR: --build-and-qa currently requires Windows and UnrealEditor-Cmd.exe")
             return 2
+        editor_cmd = engine_root / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe"
+        if not editor_cmd.is_file():
+            print(f"ERROR: UnrealEditor-Cmd.exe not found: {editor_cmd}")
+            print("The editor build was not started; install/repair the UE 5.4 command-line Editor binaries.")
+            return 2
         build_exit = run_editor_build(engine_root, args.project, configuration=args.configuration)
         if build_exit != 0:
             return build_exit
