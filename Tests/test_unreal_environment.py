@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 SCRIPT = Path(__file__).resolve().parents[1] / "Scripts" / "validate_unreal_environment.py"
 SPEC = importlib.util.spec_from_file_location("validate_unreal_environment", SCRIPT)
@@ -343,6 +344,19 @@ class UnrealEnvironmentTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             with self.assertRaisesRegex(ValueError, "requires Windows"):
                 MODULE.run_editor_map_qa(Path(temporary), Path(temporary) / "project.uproject", system="Linux")
+
+    def test_build_and_qa_checks_editor_cmd_before_starting_build(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            engine = Path(temporary) / "UE"
+            (engine / "Engine/Binaries/Win64").mkdir(parents=True)
+            with patch.object(MODULE, "inspect_environment", return_value={"ok": True, "errors": []}), \\
+                 patch.object(MODULE.platform, "system", return_value="Windows"), \\
+                 patch.object(MODULE, "run_editor_build") as build:
+                result = MODULE.main([
+                    "--engine-root", str(engine), "--build-and-qa"
+                ])
+        self.assertEqual(result, 2)
+        build.assert_not_called()
 
     def test_build_runner_returns_unrealbuildtool_exit_code(self):
         with tempfile.TemporaryDirectory() as temporary:
