@@ -350,7 +350,7 @@ class UnrealEnvironmentTests(unittest.TestCase):
             engine = Path(temporary) / "UE"
             (engine / "Engine/Binaries/Win64").mkdir(parents=True)
             with (
-                patch.object(MODULE, "inspect_environment", return_value={"ok": True, "errors": []}),
+                patch.object(MODULE, "inspect_environment", return_value={"ok": True, "errors": [], "project_file": "fixture.uproject", "engine_root": str(engine), "engine_version": "5.4.4"}),
                 patch.object(MODULE.platform, "system", return_value="Windows"),
                 patch.object(MODULE, "run_editor_build") as build,
             ):
