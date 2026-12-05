@@ -349,9 +349,11 @@ class UnrealEnvironmentTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             engine = Path(temporary) / "UE"
             (engine / "Engine/Binaries/Win64").mkdir(parents=True)
-            with patch.object(MODULE, "inspect_environment", return_value={"ok": True, "errors": []}), \\
-                 patch.object(MODULE.platform, "system", return_value="Windows"), \\
-                 patch.object(MODULE, "run_editor_build") as build:
+            with (
+                patch.object(MODULE, "inspect_environment", return_value={"ok": True, "errors": []}),
+                patch.object(MODULE.platform, "system", return_value="Windows"),
+                patch.object(MODULE, "run_editor_build") as build,
+            ):
                 result = MODULE.main([
                     "--engine-root", str(engine), "--build-and-qa"
                 ])
