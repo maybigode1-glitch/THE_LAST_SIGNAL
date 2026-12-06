@@ -81,8 +81,10 @@ def write_generation_report():
     for index, actor in enumerate(unreal.EditorLevelLibrary.get_all_level_actors()):
         try:
             label = actor.get_actor_label()
+            if not isinstance(label, str):
+                raise TypeError("get_actor_label() did not return a string")
         except Exception as exc:
-            inspection_errors.append(str(index) + ": " + str(exc))
+            inspection_errors.append(str(index) + ": " + type(exc).__name__ + ": " + str(exc))
             continue
         if label.startswith(GENERATED_PREFIX):
             actual_labels.append(label)
@@ -163,8 +165,17 @@ def label_actor(actor, label):
 def destroy_previous_generated_actors():
     failed_labels = []
     removed_count = 0
-    for actor in unreal.EditorLevelLibrary.get_all_level_actors():
-        label = actor.get_actor_label()
+    for actor_index, actor in enumerate(unreal.EditorLevelLibrary.get_all_level_actors()):
+        try:
+            label = actor.get_actor_label()
+            if not isinstance(label, str):
+                raise TypeError("get_actor_label() did not return a string")
+        except Exception as exc:
+            failed_labels.append(
+                "actor index " + str(actor_index) + " (label inspection failed: "
+                + type(exc).__name__ + ": " + str(exc) + ")"
+            )
+            continue
         if not label.startswith(GENERATED_PREFIX):
             continue
         try:
