@@ -275,6 +275,7 @@ def run_editor_map_qa(
         or generated.get("map_package") != MAP_PACKAGE
         or not isinstance(generated_labels, list)
         or any(not isinstance(label, str) for label in generated_labels)
+        or len(generated_labels) != len(REQUIRED_GENERATED_ACTOR_LABELS)
         or set(generated_labels) != REQUIRED_GENERATED_ACTOR_LABELS
     ):
         print("ERROR: map-generation report does not match the expected saved map/actor contract")
