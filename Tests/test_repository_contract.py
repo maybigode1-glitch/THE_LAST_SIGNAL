@@ -268,6 +268,23 @@ class RepositoryContractTests(unittest.TestCase):
             self.assertIn(token, header + source)
         for token in ("Relay Terminal A", "Relay Terminal B", "Primary Signal Uplink", "Battery Pack", "NavMeshBoundsVolume"):
             self.assertIn(token, source + guide)
+    def test_relay_station_builder_fails_closed_on_invalid_actor_labels(self):
+        source = (ROOT / "Scripts/create_relay_station_map.py").read_text(encoding="utf-8")
+        generation = source.split("def write_generation_report():", 1)[1].split(
+            "\\ndef preflight_assets", 1
+        )[0]
+        cleanup = source.split("def destroy_previous_generated_actors():", 1)[1].split(
+            "\\ndef spawn_actor", 1
+        )[0]
+        self.assertIn('if not isinstance(label, str):', generation)
+        self.assertIn('raise TypeError("get_actor_label() did not return a string")', generation)
+        self.assertIn("inspection_errors.append(", generation)
+        self.assertIn('if not isinstance(label, str):', cleanup)
+        self.assertIn("failed_labels.append(", cleanup)
+        self.assertIn("label inspection failed:", cleanup)
+        self.assertIn("raise RuntimeError(", cleanup)
+        compile(source, "create_relay_station_map.py", "exec")
+
     def test_editor_qa_script_checks_required_relay_station_actors(self):
         source = (ROOT / "Scripts/qa_relay_station.py").read_text(encoding="utf-8")
         for token in ("get_editor_world", "PlayerStart", "NavMeshBoundsVolume", "SignalInteractable", "SignalBatteryPickup", "SignalStalker", "RelayStation01_QA.json", "all(checks.values())"):
