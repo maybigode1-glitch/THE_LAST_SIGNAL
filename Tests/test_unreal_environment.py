@@ -244,6 +244,27 @@ class UnrealEnvironmentTests(unittest.TestCase):
 
         self.assertEqual(result, 4)
 
+    def test_editor_map_qa_rejects_duplicate_generated_actor_labels(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            project, engine, _cmd, _map_script, _qa_script, map_asset, generation_report, _qa_report = self.make_editor_automation_fixture(Path(temporary))
+
+            def fake_runner(_command, check=False):
+                map_asset.parent.mkdir(parents=True, exist_ok=True)
+                map_asset.write_text("fixture map", encoding="utf-8")
+                self.write_generation_report(generation_report)
+                report = json.loads(generation_report.read_text(encoding="utf-8"))
+                report["generated_actor_labels"].append(
+                    report["generated_actor_labels"][0]
+                )
+                generation_report.write_text(json.dumps(report), encoding="utf-8")
+                return SimpleNamespace(returncode=0)
+
+            result = MODULE.run_editor_map_qa(
+                engine, project, system="Windows", runner=fake_runner
+            )
+
+        self.assertEqual(result, 4)
+
     def test_editor_map_qa_rejects_non_object_generation_report(self):
         with tempfile.TemporaryDirectory() as temporary:
             project, engine, _cmd, _map_script, _qa_script, map_asset, generation_report, _qa_report = self.make_editor_automation_fixture(Path(temporary))
