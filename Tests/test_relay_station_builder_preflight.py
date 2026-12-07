@@ -198,5 +198,25 @@ class RelayStationBuilderPreflightTests(unittest.TestCase):
         self.assertGreater(generation_report, max(config_updates))
 
 
+    def test_cleanup_inspects_all_labels_before_deleting_any_actor(self):
+        class BrokenActor:
+            def get_actor_label(self):
+                raise RuntimeError("label unavailable")
+
+        events = []
+        generated = _Actor("RS01_AUTO_TerminalA")
+        fake = make_fake_unreal(events)
+        fake.EditorLevelLibrary.get_all_level_actors = lambda: [generated, BrokenActor()]
+        fake.EditorLevelLibrary.destroy_actor = (
+            lambda actor: events.append(("destroy_actor", actor.get_actor_label())) or True
+        )
+        builder = load_builder(fake)
+
+        with self.assertRaisesRegex(RuntimeError, "no previous generated actors were removed"):
+            builder.destroy_previous_generated_actors()
+
+        self.assertEqual(events, [])
+
+
 if __name__ == "__main__":
     unittest.main()
