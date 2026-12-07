@@ -148,6 +148,29 @@ class RelayStationBuilderPreflightTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Cannot inspect generated actors"):
                 builder.write_generation_report()
 
+    def test_generation_report_rejects_duplicate_required_actor_labels(self):
+        events = []
+        with tempfile.TemporaryDirectory() as temporary:
+            fake = make_fake_unreal(events, saved_dir=temporary)
+            builder = load_builder(fake)
+            labels = list(builder.REQUIRED_GENERATED_ACTOR_LABELS)
+            labels.append(labels[0])
+            fake.EditorLevelLibrary.get_all_level_actors = lambda: [_Actor(label) for label in labels]
+            with self.assertRaisesRegex(RuntimeError, "Generated actor label contract failed"):
+                builder.write_generation_report()
+            self.assertFalse((Path(temporary) / "RelayStation01_Generation.json").exists())
+
+    def test_generation_report_rejects_unexpected_generated_actor_label(self):
+        events = []
+        with tempfile.TemporaryDirectory() as temporary:
+            fake = make_fake_unreal(events, saved_dir=temporary)
+            builder = load_builder(fake)
+            labels = list(builder.REQUIRED_GENERATED_ACTOR_LABELS) + ["RS01_AUTO_UnexpectedActor"]
+            fake.EditorLevelLibrary.get_all_level_actors = lambda: [_Actor(label) for label in labels]
+            with self.assertRaisesRegex(RuntimeError, "unexpected: RS01_AUTO_UnexpectedActor"):
+                builder.write_generation_report()
+            self.assertFalse((Path(temporary) / "RelayStation01_Generation.json").exists())
+
     def test_project_startup_settings_are_written_only_after_level_and_asset_save(self):
         tree = ast.parse(BUILDER_PATH.read_text(encoding="utf-8"))
         build_level = next(
