@@ -212,7 +212,7 @@ class RelayStationBuilderPreflightTests(unittest.TestCase):
         )
         builder = load_builder(fake)
 
-        with self.assertRaisesRegex(RuntimeError, "no previous generated actors were removed"):
+        with self.assertRaisesRegex(RuntimeError, "Could not inspect every actor"):
             builder.destroy_previous_generated_actors()
 
         self.assertEqual(events, [])
