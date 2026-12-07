@@ -163,38 +163,53 @@ def label_actor(actor, label):
 
 
 def destroy_previous_generated_actors():
-    failed_labels = []
-    removed_count = 0
-    for actor_index, actor in enumerate(unreal.EditorLevelLibrary.get_all_level_actors()):
+    """Inspect every actor before deleting any generated actor."""
+    generated_actors = []
+    inspection_errors = []
+    actors = unreal.EditorLevelLibrary.get_all_level_actors()
+
+    # Preflight the complete world first. A late label failure must not leave
+    # the existing level partially cleared.
+    for actor_index, actor in enumerate(actors):
         try:
             label = actor.get_actor_label()
             if not isinstance(label, str):
                 raise TypeError("get_actor_label() did not return a string")
         except Exception as exc:
-            failed_labels.append(
+            inspection_errors.append(
                 "actor index " + str(actor_index) + " (label inspection failed: "
                 + type(exc).__name__ + ": " + str(exc) + ")"
             )
             continue
-        if not label.startswith(GENERATED_PREFIX):
-            continue
+        if label.startswith(GENERATED_PREFIX):
+            generated_actors.append((actor, label))
+
+    if inspection_errors:
+        raise RuntimeError(
+            "Could not inspect every actor; no previous generated actors were "
+            "removed and generation was aborted: " + ", ".join(inspection_errors)
+        )
+
+    removed_count = 0
+    failed_deletions = []
+    for actor, label in generated_actors:
         try:
             removed = unreal.EditorLevelLibrary.destroy_actor(actor)
         except Exception as exc:
-            failed_labels.append(label + " (" + str(exc) + ")")
+            failed_deletions.append(label + " (" + type(exc).__name__ + ": " + str(exc) + ")")
             continue
         if not removed:
-            failed_labels.append(label)
+            failed_deletions.append(label)
         else:
             removed_count += 1
 
-    if failed_labels:
+    if failed_deletions:
         raise RuntimeError(
-            "Could not remove previous generated actors; generation aborted. "
-            "Inspect the level before retrying because some actors may already have "
-            "been removed: " + ", ".join(failed_labels)
+            "Could not remove all previous generated actors; generation aborted. "
+            "Some actors may already have been removed: " + ", ".join(failed_deletions)
         )
     log("Removed " + str(removed_count) + " previous generated actors.")
+
 
 
 def spawn_actor(actor_class, location, rotation, label):
