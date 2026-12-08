@@ -280,7 +280,7 @@ class RepositoryContractTests(unittest.TestCase):
         self.assertIn('raise TypeError("get_actor_label() did not return a string")', generation)
         self.assertIn("inspection_errors.append(", generation)
         self.assertIn('if not isinstance(label, str):', cleanup)
-        self.assertIn("failed_labels.append(", cleanup)
+        self.assertIn("failed_deletions.append(", cleanup)
         self.assertIn("label inspection failed:", cleanup)
         self.assertIn("raise RuntimeError(", cleanup)
         compile(source, "create_relay_station_map.py", "exec")
