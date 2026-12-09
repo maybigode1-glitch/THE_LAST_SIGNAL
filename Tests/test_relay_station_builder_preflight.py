@@ -218,5 +218,25 @@ class RelayStationBuilderPreflightTests(unittest.TestCase):
         self.assertEqual(events, [])
 
 
+    def test_cleanup_rejects_non_string_actor_label_before_deleting(self):
+        class NonStringLabelActor:
+            def get_actor_label(self):
+                return None
+
+        events = []
+        generated = _Actor("RS01_AUTO_TerminalA")
+        fake = make_fake_unreal(events)
+        fake.EditorLevelLibrary.get_all_level_actors = lambda: [generated, NonStringLabelActor()]
+        fake.EditorLevelLibrary.destroy_actor = (
+            lambda actor: events.append(("destroy_actor", actor.get_actor_label())) or True
+        )
+        builder = load_builder(fake)
+
+        with self.assertRaisesRegex(RuntimeError, "Could not inspect every actor"):
+            builder.destroy_previous_generated_actors()
+
+        self.assertEqual(events, [])
+
+
 if __name__ == "__main__":
     unittest.main()
