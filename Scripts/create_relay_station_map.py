@@ -197,11 +197,11 @@ def destroy_previous_generated_actors():
             removed = unreal.EditorLevelLibrary.destroy_actor(actor)
         except Exception as exc:
             failed_deletions.append(label + " (" + type(exc).__name__ + ": " + str(exc) + ")")
-            continue
+            break
         if not removed:
             failed_deletions.append(label)
-        else:
-            removed_count += 1
+            break
+        removed_count += 1
 
     if failed_deletions:
         raise RuntimeError(
