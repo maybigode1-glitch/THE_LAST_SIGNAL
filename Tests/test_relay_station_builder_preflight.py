@@ -93,12 +93,13 @@ class RelayStationBuilderPreflightTests(unittest.TestCase):
 
         self.assertEqual(events, [])
 
-    def test_failed_generated_actor_deletion_is_reported(self):
+    def test_failed_generated_actor_deletion_stops_further_cleanup(self):
         events = []
-        generated = _Actor("RS01_AUTO_TerminalA")
+        first = _Actor("RS01_AUTO_TerminalA")
+        second = _Actor("RS01_AUTO_TerminalB")
         unrelated = _Actor("DesignerPlaced_Light")
         fake = make_fake_unreal(events)
-        fake.EditorLevelLibrary.get_all_level_actors = lambda: [generated, unrelated]
+        fake.EditorLevelLibrary.get_all_level_actors = lambda: [first, second, unrelated]
         fake.EditorLevelLibrary.destroy_actor = (
             lambda actor: events.append(actor.get_actor_label()) or False
         )
