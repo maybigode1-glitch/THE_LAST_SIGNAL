@@ -5,6 +5,7 @@ Run via Tools > Execute Python Script, or the Output Log command:
 
 This must run inside the Unreal Editor; regular system Python cannot create .umap assets.
 """
+import json
 import os
 import unreal
 
@@ -13,6 +14,17 @@ MAP_NAME = "LVL_RelayStation01"
 MAP_ASSET = MAP_DIR + "/" + MAP_NAME
 MAP_OBJECT = MAP_ASSET + "." + MAP_NAME
 GENERATED_PREFIX = "RS01_AUTO_"
+GENERATION_REPORT_NAME = "RelayStation01_Generation.json"
+REQUIRED_GENERATED_ACTOR_LABELS = (
+    "RS01_AUTO_PlayerStart_WestEntrance",
+    "RS01_AUTO_NavMeshBounds_RelayStation",
+    "RS01_AUTO_TerminalA",
+    "RS01_AUTO_TerminalB",
+    "RS01_AUTO_PrimaryUplink",
+    "RS01_AUTO_BatteryA",
+    "RS01_AUTO_BatteryB",
+    "RS01_AUTO_Stalker_AI_NoAssignedMesh",
+)
 PROJECT_DIR = unreal.Paths.project_dir()
 DEFAULT_ENGINE_INI = os.path.join(PROJECT_DIR, "Config", "DefaultEngine.ini")
 
@@ -62,6 +74,54 @@ def update_ini_section(file_path, section_name, values):
         handle.write("\n".join(lines) + "\n")
 
 
+def write_generation_report():
+    """Report the generated actors actually present after the map and defaults are saved."""
+    actual_labels = []
+    inspection_errors = []
+    for index, actor in enumerate(unreal.EditorLevelLibrary.get_all_level_actors()):
+        try:
+            label = actor.get_actor_label()
+            if not isinstance(label, str):
+                raise TypeError("get_actor_label() did not return a string")
+        except Exception as exc:
+            inspection_errors.append(str(index) + ": " + type(exc).__name__ + ": " + str(exc))
+            continue
+        if label.startswith(GENERATED_PREFIX):
+            actual_labels.append(label)
+
+    if inspection_errors:
+        raise RuntimeError(
+            "Cannot inspect generated actors for the generation report: "
+            + "; ".join(inspection_errors)
+        )
+    expected_labels = set(REQUIRED_GENERATED_ACTOR_LABELS)
+    actual_set = set(actual_labels)
+    if actual_set != expected_labels or len(actual_labels) != len(expected_labels):
+        missing = sorted(expected_labels - actual_set)
+        unexpected = sorted(actual_set - expected_labels)
+        raise RuntimeError(
+            "Generated actor label contract failed; missing: "
+            + ", ".join(missing)
+            + "; unexpected: "
+            + ", ".join(unexpected)
+        )
+
+    report = {
+        "passed": True,
+        "map": MAP_OBJECT,
+        "map_package": MAP_ASSET,
+        "generated_actor_labels": sorted(actual_labels),
+        "scope": "Saved map and actual generated actor labels; actor classes and structural checks are verified by qa_relay_station.py.",
+    }
+    report_path = os.path.join(unreal.Paths.project_saved_dir(), GENERATION_REPORT_NAME)
+    os.makedirs(os.path.dirname(report_path), exist_ok=True)
+    with open(report_path, "w", encoding="utf-8") as handle:
+        json.dump(report, handle, indent=2, sort_keys=True)
+        handle.write("\n")
+    log("Generation report: " + report_path)
+    return report_path
+
+
 def preflight_assets():
     """Resolve every required asset/class before opening or replacing the level."""
     cube = unreal.load_object(None, "/Engine/BasicShapes/Cube.Cube")
@@ -103,29 +163,53 @@ def label_actor(actor, label):
 
 
 def destroy_previous_generated_actors():
-    failed_labels = []
-    removed_count = 0
-    for actor in unreal.EditorLevelLibrary.get_all_level_actors():
-        label = actor.get_actor_label()
-        if not label.startswith(GENERATED_PREFIX):
+    """Inspect every actor before deleting any generated actor."""
+    generated_actors = []
+    inspection_errors = []
+    actors = unreal.EditorLevelLibrary.get_all_level_actors()
+
+    # Preflight the complete world first. A late label failure must not leave
+    # the existing level partially cleared.
+    for actor_index, actor in enumerate(actors):
+        try:
+            label = actor.get_actor_label()
+            if not isinstance(label, str):
+                raise TypeError("get_actor_label() did not return a string")
+        except Exception as exc:
+            inspection_errors.append(
+                "actor index " + str(actor_index) + " (label inspection failed: "
+                + type(exc).__name__ + ": " + str(exc) + ")"
+            )
             continue
+        if label.startswith(GENERATED_PREFIX):
+            generated_actors.append((actor, label))
+
+    if inspection_errors:
+        raise RuntimeError(
+            "Could not inspect every actor; no previous generated actors were "
+            "removed and generation was aborted: " + ", ".join(inspection_errors)
+        )
+
+    removed_count = 0
+    failed_deletions = []
+    for actor, label in generated_actors:
         try:
             removed = unreal.EditorLevelLibrary.destroy_actor(actor)
         except Exception as exc:
-            failed_labels.append(label + " (" + str(exc) + ")")
-            continue
+            failed_deletions.append(label + " (" + type(exc).__name__ + ": " + str(exc) + ")")
+            break
         if not removed:
-            failed_labels.append(label)
-        else:
-            removed_count += 1
+            failed_deletions.append(label)
+            break
+        removed_count += 1
 
-    if failed_labels:
+    if failed_deletions:
         raise RuntimeError(
-            "Could not remove previous generated actors; generation aborted. "
-            "Inspect the level before retrying because some actors may already have "
-            "been removed: " + ", ".join(failed_labels)
+            "Could not remove all previous generated actors; generation aborted. "
+            "Some actors may already have been removed: " + ", ".join(failed_deletions)
         )
     log("Removed " + str(removed_count) + " previous generated actors.")
+
 
 
 def spawn_actor(actor_class, location, rotation, label):
@@ -257,6 +341,7 @@ def build_level():
         {"RuntimeGeneration": "Dynamic"},
     )
 
+    write_generation_report()
     log("SUCCESS: saved " + MAP_OBJECT)
     log("PlayerStart, NavMeshBoundsVolume, 3 terminals, 2 batteries, stalker AI, and map defaults are configured.")
     log("Check the green NavMesh visualization with P. If absent, use Build > Build Paths.")

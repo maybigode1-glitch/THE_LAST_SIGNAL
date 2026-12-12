@@ -46,6 +46,26 @@ def class_name_for(expression, loaded_classes):
 
 
 class RelayStationBuilderContractTests(unittest.TestCase):
+    def test_generation_report_inspects_actual_editor_actors(self):
+        builder_path = ROOT / "Scripts" / "create_relay_station_map.py"
+        tree = ast.parse(builder_path.read_text(encoding="utf-8"), filename=str(builder_path))
+        function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "write_generation_report"
+        )
+        calls = {
+            node.func.attr
+            for node in ast.walk(function)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+        }
+        self.assertIn("get_all_level_actors", calls)
+        self.assertIn("get_actor_label", calls)
+        source = ast.get_source_segment(builder_path.read_text(encoding="utf-8"), function)
+        self.assertIn("actual_labels", source)
+        self.assertIn("inspection_errors", source)
+        self.assertIn("actual_set != expected_labels", source)
+        self.assertNotIn('"generated_actor_labels": sorted(REQUIRED_GENERATED_ACTOR_LABELS)', source)
+
     def test_builder_labels_and_classes_match_editor_qa_requirements(self):
         qa_path = ROOT / "Scripts" / "qa_relay_station.py"
         builder_path = ROOT / "Scripts" / "create_relay_station_map.py"
@@ -59,6 +79,8 @@ class RelayStationBuilderContractTests(unittest.TestCase):
         self.assertEqual(builder_prefix, qa_prefix)
 
         required = assigned_literal(qa_tree, "REQUIRED_GENERATED_ACTOR_CLASSES")
+        generation_labels = set(assigned_literal(builder_tree, "REQUIRED_GENERATED_ACTOR_LABELS"))
+        self.assertEqual(generation_labels, set(required))
         self.assertTrue(required)
         loaded_classes = loaded_class_paths(builder_tree)
         label_positions = {"spawn_actor": (3, 0), "spawn_interactable": (2, 0)}

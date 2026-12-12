@@ -3,6 +3,7 @@
 These tests use a narrow Unreal Python API double. They do not execute Unreal Editor.
 """
 import ast
+import json
 import importlib.util
 import sys
 import tempfile
@@ -32,9 +33,12 @@ def load_builder(fake_unreal):
     return module
 
 
-def make_fake_unreal(events, missing_class=None):
+def make_fake_unreal(events, missing_class=None, saved_dir=None):
     fake = types.ModuleType("unreal")
-    fake.Paths = types.SimpleNamespace(project_dir=lambda: tempfile.gettempdir())
+    fake.Paths = types.SimpleNamespace(
+        project_dir=lambda: tempfile.gettempdir(),
+        project_saved_dir=lambda: str(saved_dir or tempfile.gettempdir()),
+    )
     fake.StaticMeshActor = object()
     fake.PlayerStart = object()
     fake.load_object = lambda *_args: object()
@@ -89,12 +93,13 @@ class RelayStationBuilderPreflightTests(unittest.TestCase):
 
         self.assertEqual(events, [])
 
-    def test_failed_generated_actor_deletion_is_reported(self):
+    def test_failed_generated_actor_deletion_stops_further_cleanup(self):
         events = []
-        generated = _Actor("RS01_AUTO_TerminalA")
+        first = _Actor("RS01_AUTO_TerminalA")
+        second = _Actor("RS01_AUTO_TerminalB")
         unrelated = _Actor("DesignerPlaced_Light")
         fake = make_fake_unreal(events)
-        fake.EditorLevelLibrary.get_all_level_actors = lambda: [generated, unrelated]
+        fake.EditorLevelLibrary.get_all_level_actors = lambda: [first, second, unrelated]
         fake.EditorLevelLibrary.destroy_actor = (
             lambda actor: events.append(actor.get_actor_label()) or False
         )
@@ -104,6 +109,68 @@ class RelayStationBuilderPreflightTests(unittest.TestCase):
             builder.destroy_previous_generated_actors()
 
         self.assertEqual(events, ["RS01_AUTO_TerminalA"])
+
+    def test_generation_report_contains_the_expected_map_and_actor_contract(self):
+        events = []
+        with tempfile.TemporaryDirectory() as temporary:
+            fake = make_fake_unreal(events, saved_dir=temporary)
+            builder = load_builder(fake)
+            fake.EditorLevelLibrary.get_all_level_actors = lambda: [
+                _Actor(label) for label in builder.REQUIRED_GENERATED_ACTOR_LABELS
+            ]
+            report_path = Path(builder.write_generation_report())
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+        self.assertEqual(report_path.name, "RelayStation01_Generation.json")
+        self.assertTrue(report["passed"])
+        self.assertEqual(report["map"], "/Game/Maps/LVL_RelayStation01.LVL_RelayStation01")
+        self.assertEqual(report["map_package"], "/Game/Maps/LVL_RelayStation01")
+        self.assertEqual(len(report["generated_actor_labels"]), 8)
+
+    def test_generation_report_rejects_missing_actual_generated_actor(self):
+        events = []
+        with tempfile.TemporaryDirectory() as temporary:
+            fake = make_fake_unreal(events, saved_dir=temporary)
+            builder = load_builder(fake)
+            labels = sorted(builder.REQUIRED_GENERATED_ACTOR_LABELS)[:-1]
+            fake.EditorLevelLibrary.get_all_level_actors = lambda: [_Actor(label) for label in labels]
+            with self.assertRaisesRegex(RuntimeError, "Generated actor label contract failed"):
+                builder.write_generation_report()
+
+    def test_generation_report_fails_closed_when_actor_label_cannot_be_read(self):
+        class BrokenActor:
+            def get_actor_label(self):
+                raise RuntimeError("label unavailable")
+
+        events = []
+        with tempfile.TemporaryDirectory() as temporary:
+            fake = make_fake_unreal(events, saved_dir=temporary)
+            builder = load_builder(fake)
+            fake.EditorLevelLibrary.get_all_level_actors = lambda: [BrokenActor()]
+            with self.assertRaisesRegex(RuntimeError, "Cannot inspect generated actors"):
+                builder.write_generation_report()
+
+    def test_generation_report_rejects_duplicate_required_actor_labels(self):
+        events = []
+        with tempfile.TemporaryDirectory() as temporary:
+            fake = make_fake_unreal(events, saved_dir=temporary)
+            builder = load_builder(fake)
+            labels = list(builder.REQUIRED_GENERATED_ACTOR_LABELS)
+            labels.append(labels[0])
+            fake.EditorLevelLibrary.get_all_level_actors = lambda: [_Actor(label) for label in labels]
+            with self.assertRaisesRegex(RuntimeError, "Generated actor label contract failed"):
+                builder.write_generation_report()
+            self.assertFalse((Path(temporary) / "RelayStation01_Generation.json").exists())
+
+    def test_generation_report_rejects_unexpected_generated_actor_label(self):
+        events = []
+        with tempfile.TemporaryDirectory() as temporary:
+            fake = make_fake_unreal(events, saved_dir=temporary)
+            builder = load_builder(fake)
+            labels = list(builder.REQUIRED_GENERATED_ACTOR_LABELS) + ["RS01_AUTO_UnexpectedActor"]
+            fake.EditorLevelLibrary.get_all_level_actors = lambda: [_Actor(label) for label in labels]
+            with self.assertRaisesRegex(RuntimeError, "unexpected: RS01_AUTO_UnexpectedActor"):
+                builder.write_generation_report()
+            self.assertFalse((Path(temporary) / "RelayStation01_Generation.json").exists())
 
     def test_project_startup_settings_are_written_only_after_level_and_asset_save(self):
         tree = ast.parse(BUILDER_PATH.read_text(encoding="utf-8"))
@@ -119,15 +186,77 @@ class RelayStationBuilderPreflightTests(unittest.TestCase):
             name = function.attr if isinstance(function, ast.Attribute) else (
                 function.id if isinstance(function, ast.Name) else None
             )
-            if name in {"save_current_level", "save_asset", "update_ini_section"}:
+            if name in {"save_current_level", "save_asset", "update_ini_section", "write_generation_report"}:
                 call_lines.setdefault(name, []).append(node.lineno)
 
         level_save = min(call_lines["save_current_level"])
         asset_save = min(call_lines["save_asset"])
         config_updates = call_lines["update_ini_section"]
+        generation_report = min(call_lines["write_generation_report"])
         self.assertLess(level_save, asset_save)
         self.assertTrue(config_updates)
         self.assertTrue(all(line > asset_save for line in config_updates))
+        self.assertGreater(generation_report, max(config_updates))
+
+
+    def test_cleanup_inspects_all_labels_before_deleting_any_actor(self):
+        class BrokenActor:
+            def get_actor_label(self):
+                raise RuntimeError("label unavailable")
+
+        events = []
+        generated = _Actor("RS01_AUTO_TerminalA")
+        fake = make_fake_unreal(events)
+        fake.EditorLevelLibrary.get_all_level_actors = lambda: [generated, BrokenActor()]
+        fake.EditorLevelLibrary.destroy_actor = (
+            lambda actor: events.append(("destroy_actor", actor.get_actor_label())) or True
+        )
+        builder = load_builder(fake)
+
+        with self.assertRaisesRegex(RuntimeError, "Could not inspect every actor"):
+            builder.destroy_previous_generated_actors()
+
+        self.assertEqual(events, [])
+
+
+    def test_cleanup_rejects_non_string_actor_label_before_deleting(self):
+        class NonStringLabelActor:
+            def get_actor_label(self):
+                return None
+
+        events = []
+        generated = _Actor("RS01_AUTO_TerminalA")
+        fake = make_fake_unreal(events)
+        fake.EditorLevelLibrary.get_all_level_actors = lambda: [generated, NonStringLabelActor()]
+        fake.EditorLevelLibrary.destroy_actor = (
+            lambda actor: events.append(("destroy_actor", actor.get_actor_label())) or True
+        )
+        builder = load_builder(fake)
+
+        with self.assertRaisesRegex(RuntimeError, "Could not inspect every actor"):
+            builder.destroy_previous_generated_actors()
+
+        self.assertEqual(events, [])
+
+
+    def test_cleanup_stops_after_destroy_actor_raises(self):
+        events = []
+        first = _Actor("RS01_AUTO_TerminalA")
+        second = _Actor("RS01_AUTO_TerminalB")
+        fake = make_fake_unreal(events)
+        fake.EditorLevelLibrary.get_all_level_actors = lambda: [first, second]
+
+        def destroy_actor(actor):
+            events.append(actor.get_actor_label())
+            raise RuntimeError("Editor refused deletion")
+
+        fake.EditorLevelLibrary.destroy_actor = destroy_actor
+        builder = load_builder(fake)
+
+        with self.assertRaisesRegex(RuntimeError, "Could not remove all previous generated actors"):
+            builder.destroy_previous_generated_actors()
+
+        self.assertEqual(events, ["RS01_AUTO_TerminalA"])
 
 
 if __name__ == "__main__":
