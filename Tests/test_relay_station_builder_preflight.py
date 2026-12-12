@@ -239,5 +239,25 @@ class RelayStationBuilderPreflightTests(unittest.TestCase):
         self.assertEqual(events, [])
 
 
+    def test_cleanup_stops_after_destroy_actor_raises(self):
+        events = []
+        first = _Actor("RS01_AUTO_TerminalA")
+        second = _Actor("RS01_AUTO_TerminalB")
+        fake = make_fake_unreal(events)
+        fake.EditorLevelLibrary.get_all_level_actors = lambda: [first, second]
+
+        def destroy_actor(actor):
+            events.append(actor.get_actor_label())
+            raise RuntimeError("Editor refused deletion")
+
+        fake.EditorLevelLibrary.destroy_actor = destroy_actor
+        builder = load_builder(fake)
+
+        with self.assertRaisesRegex(RuntimeError, "Could not remove all previous generated actors"):
+            builder.destroy_previous_generated_actors()
+
+        self.assertEqual(events, ["RS01_AUTO_TerminalA"])
+
+
 if __name__ == "__main__":
     unittest.main()
