@@ -23,7 +23,6 @@ REQUIRED_FILES = (
     "Tests/test_stalker_target_rules.cpp",
     "Tests/test_stalker_attack_timing.cpp",
     "Source/TheLastSignal/Public/SignalInteractable.h", "Source/TheLastSignal/Private/SignalInteractable.cpp",
-    "Source/TheLastSignal/Private/SignalInteractable.cpp",
     "Source/TheLastSignal/Public/SignalBatteryPickup.h", "Source/TheLastSignal/Private/SignalBatteryPickup.cpp",
     "Source/TheLastSignal/Public/LastSignalGameMode.h", "Source/TheLastSignal/Private/LastSignalGameMode.cpp",
     "Source/TheLastSignal/Public/LastSignalHUD.h", "Source/TheLastSignal/Private/LastSignalHUD.cpp",
