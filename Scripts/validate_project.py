@@ -23,6 +23,7 @@ REQUIRED_FILES = (
     "Tests/test_stalker_target_rules.cpp",
     "Tests/test_stalker_attack_timing.cpp",
     "Source/TheLastSignal/Public/SignalInteractable.h", "Source/TheLastSignal/Private/SignalInteractable.cpp",
+    "Source/TheLastSignal/Private/SignalInteractable.cpp",
     "Source/TheLastSignal/Public/SignalBatteryPickup.h", "Source/TheLastSignal/Private/SignalBatteryPickup.cpp",
     "Source/TheLastSignal/Public/LastSignalGameMode.h", "Source/TheLastSignal/Private/LastSignalGameMode.cpp",
     "Source/TheLastSignal/Public/LastSignalHUD.h", "Source/TheLastSignal/Private/LastSignalHUD.cpp",
@@ -40,8 +41,10 @@ def validate_uproject(path: Path) -> list[str]:
     if not isinstance(data, dict):
         return [".uproject root must be a JSON object"]
     errors: list[str] = []
-    if not isinstance(data.get("EngineAssociation"), (str, int)):
-        errors.append("EngineAssociation must be a string or number")
+    association = data.get("EngineAssociation")
+    # bool is a subclass of int in Python, but is never a valid UE association.
+    if type(association) not in (str, int) or (isinstance(association, str) and not association.strip()):
+        errors.append("EngineAssociation must be a non-empty string or number")
     modules = data.get("Modules")
     if not isinstance(modules, list) or not any(isinstance(m, dict) and m.get("Name") == "TheLastSignal" for m in modules):
         errors.append("Modules must declare the TheLastSignal runtime module")
