@@ -126,7 +126,7 @@ class UnrealEnvironmentTests(unittest.TestCase):
             "passed": True,
             "map": MODULE.MAP_OBJECT,
             "map_package": map_package,
-            "generated_actor_labels": sorted(MODULE.REQUIRED_GENERATED_ACTOR_LABELS),
+            "generated_actor_labels": sorted(MODULE.REQUIRED_GENERATED_ACTOR_LABELS) + ["RS01_AUTO_Floor"],
         }), encoding="utf-8")
 
     def write_qa_report(self, path: Path, *, passed: bool = True, checks=None):
@@ -241,6 +241,27 @@ class UnrealEnvironmentTests(unittest.TestCase):
                 return SimpleNamespace(returncode=0)
 
             result = MODULE.run_editor_map_qa(engine, project, system="Windows", runner=fake_runner)
+
+        self.assertEqual(result, 4)
+
+    def test_editor_map_qa_rejects_missing_required_generated_actor_label(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            project, engine, _cmd, _map_script, _qa_script, map_asset, generation_report, _qa_report = self.make_editor_automation_fixture(Path(temporary))
+
+            def fake_runner(_command, check=False):
+                map_asset.parent.mkdir(parents=True, exist_ok=True)
+                map_asset.write_text("fixture map", encoding="utf-8")
+                self.write_generation_report(generation_report)
+                report = json.loads(generation_report.read_text(encoding="utf-8"))
+                report["generated_actor_labels"].remove(
+                    next(iter(MODULE.REQUIRED_GENERATED_ACTOR_LABELS))
+                )
+                generation_report.write_text(json.dumps(report), encoding="utf-8")
+                return SimpleNamespace(returncode=0)
+
+            result = MODULE.run_editor_map_qa(
+                engine, project, system="Windows", runner=fake_runner
+            )
 
         self.assertEqual(result, 4)
 
