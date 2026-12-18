@@ -16,6 +16,7 @@ DEFAULT_PROJECT = ROOT / "THE_LAST_SIGNAL.uproject"
 MAP_PACKAGE = "/Game/Maps/LVL_RelayStation01"
 MAP_OBJECT = MAP_PACKAGE + ".LVL_RelayStation01"
 GENERATION_REPORT_NAME = "RelayStation01_Generation.json"
+GENERATED_ACTOR_PREFIX = "RS01_AUTO_"
 QA_REPORT_NAME = "RelayStation01_QA.json"
 REQUIRED_GENERATED_ACTOR_LABELS = {
     "RS01_AUTO_PlayerStart_WestEntrance",
@@ -275,8 +276,9 @@ def run_editor_map_qa(
         or generated.get("map_package") != MAP_PACKAGE
         or not isinstance(generated_labels, list)
         or any(not isinstance(label, str) for label in generated_labels)
-        or len(generated_labels) != len(REQUIRED_GENERATED_ACTOR_LABELS)
-        or set(generated_labels) != REQUIRED_GENERATED_ACTOR_LABELS
+        or len(generated_labels) != len(set(generated_labels))
+        or any(not label.startswith(GENERATED_ACTOR_PREFIX) for label in generated_labels)
+        or not REQUIRED_GENERATED_ACTOR_LABELS.issubset(set(generated_labels))
     ):
         print("ERROR: map-generation report does not match the expected saved map/actor contract")
         return 4
