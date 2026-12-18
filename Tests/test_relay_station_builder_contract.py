@@ -63,7 +63,9 @@ class RelayStationBuilderContractTests(unittest.TestCase):
         source = ast.get_source_segment(builder_path.read_text(encoding="utf-8"), function)
         self.assertIn("actual_labels", source)
         self.assertIn("inspection_errors", source)
-        self.assertIn("actual_set != expected_labels", source)
+        self.assertIn("expected_labels - actual_set", source)
+        self.assertIn("duplicates", source)
+        self.assertNotIn("actual_set != expected_labels", source)
         self.assertNotIn('"generated_actor_labels": sorted(REQUIRED_GENERATED_ACTOR_LABELS)', source)
 
     def test_builder_labels_and_classes_match_editor_qa_requirements(self):
