@@ -96,14 +96,16 @@ def write_generation_report():
         )
     expected_labels = set(REQUIRED_GENERATED_ACTOR_LABELS)
     actual_set = set(actual_labels)
-    if actual_set != expected_labels or len(actual_labels) != len(expected_labels):
-        missing = sorted(expected_labels - actual_set)
-        unexpected = sorted(actual_set - expected_labels)
+    missing = sorted(expected_labels - actual_set)
+    duplicates = sorted(
+        label for label in actual_set if actual_labels.count(label) > 1
+    )
+    if missing or duplicates:
         raise RuntimeError(
             "Generated actor label contract failed; missing: "
             + ", ".join(missing)
-            + "; unexpected: "
-            + ", ".join(unexpected)
+            + "; duplicates: "
+            + ", ".join(duplicates)
         )
 
     report = {
@@ -111,7 +113,7 @@ def write_generation_report():
         "map": MAP_OBJECT,
         "map_package": MAP_ASSET,
         "generated_actor_labels": sorted(actual_labels),
-        "scope": "Saved map and actual generated actor labels; actor classes and structural checks are verified by qa_relay_station.py.",
+        "scope": "Saved map and all actual RS01_AUTO_ actor labels, including generated geometry; required gameplay actors must be present and labels unique. Actor classes and structural checks are verified by qa_relay_station.py.",
     }
     report_path = os.path.join(unreal.Paths.project_saved_dir(), GENERATION_REPORT_NAME)
     os.makedirs(os.path.dirname(report_path), exist_ok=True)
