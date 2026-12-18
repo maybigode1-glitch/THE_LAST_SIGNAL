@@ -116,7 +116,7 @@ class RelayStationBuilderPreflightTests(unittest.TestCase):
             fake = make_fake_unreal(events, saved_dir=temporary)
             builder = load_builder(fake)
             fake.EditorLevelLibrary.get_all_level_actors = lambda: [
-                _Actor(label) for label in builder.REQUIRED_GENERATED_ACTOR_LABELS
+                _Actor(label) for label in (*builder.REQUIRED_GENERATED_ACTOR_LABELS, "RS01_AUTO_Floor")
             ]
             report_path = Path(builder.write_generation_report())
             report = json.loads(report_path.read_text(encoding="utf-8"))
@@ -124,7 +124,8 @@ class RelayStationBuilderPreflightTests(unittest.TestCase):
         self.assertTrue(report["passed"])
         self.assertEqual(report["map"], "/Game/Maps/LVL_RelayStation01.LVL_RelayStation01")
         self.assertEqual(report["map_package"], "/Game/Maps/LVL_RelayStation01")
-        self.assertEqual(len(report["generated_actor_labels"]), 8)
+        self.assertEqual(len(report["generated_actor_labels"]), 9)
+        self.assertIn("RS01_AUTO_Floor", report["generated_actor_labels"])
 
     def test_generation_report_rejects_missing_actual_generated_actor(self):
         events = []
@@ -161,16 +162,19 @@ class RelayStationBuilderPreflightTests(unittest.TestCase):
                 builder.write_generation_report()
             self.assertFalse((Path(temporary) / "RelayStation01_Generation.json").exists())
 
-    def test_generation_report_rejects_unexpected_generated_actor_label(self):
+    def test_generation_report_accepts_additional_generated_geometry(self):
         events = []
         with tempfile.TemporaryDirectory() as temporary:
             fake = make_fake_unreal(events, saved_dir=temporary)
             builder = load_builder(fake)
-            labels = list(builder.REQUIRED_GENERATED_ACTOR_LABELS) + ["RS01_AUTO_UnexpectedActor"]
+            labels = list(builder.REQUIRED_GENERATED_ACTOR_LABELS) + [
+                "RS01_AUTO_Floor", "RS01_AUTO_PartitionWestA", "RS01_AUTO_CoverCrateA"
+            ]
             fake.EditorLevelLibrary.get_all_level_actors = lambda: [_Actor(label) for label in labels]
-            with self.assertRaisesRegex(RuntimeError, "unexpected: RS01_AUTO_UnexpectedActor"):
-                builder.write_generation_report()
-            self.assertFalse((Path(temporary) / "RelayStation01_Generation.json").exists())
+            report_path = Path(builder.write_generation_report())
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+        self.assertTrue(report["passed"])
+        self.assertEqual(len(report["generated_actor_labels"]), 11)
 
     def test_project_startup_settings_are_written_only_after_level_and_asset_save(self):
         tree = ast.parse(BUILDER_PATH.read_text(encoding="utf-8"))
