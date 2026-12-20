@@ -402,6 +402,25 @@ class UnrealEnvironmentTests(unittest.TestCase):
         self.assertEqual(result, 2)
         build.assert_not_called()
 
+    def test_build_runner_reports_oserror_when_unrealbuildtool_cannot_launch(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            project = root / "THE_LAST_SIGNAL.uproject"
+
+            def failing_runner(_command, check=False):
+                raise OSError("permission denied")
+
+            with patch("builtins.print") as output:
+                result = MODULE.run_editor_build(
+                    root / "UE", project, system="Linux", runner=failing_runner
+                )
+
+        self.assertEqual(result, 6)
+        self.assertTrue(any(
+            "could not launch UnrealBuildTool" in str(call)
+            for call in output.call_args_list
+        ))
+
     def test_build_runner_returns_unrealbuildtool_exit_code(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
