@@ -185,7 +185,11 @@ def run_editor_build(
     )
     print("Running UnrealBuildTool editor target:")
     print(subprocess.list2cmdline(command))
-    result = runner(command, check=False)
+    try:
+        result = runner(command, check=False)
+    except OSError as exc:
+        print(f"ERROR: could not launch UnrealBuildTool: {exc}")
+        return 6
     return int(result.returncode)
 
 
