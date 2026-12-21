@@ -402,6 +402,22 @@ class UnrealEnvironmentTests(unittest.TestCase):
         self.assertEqual(result, 2)
         build.assert_not_called()
 
+    def test_editor_script_command_preserves_paths_with_spaces(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "UE Install With Spaces"
+            project = root / "Project Folder" / "THE_LAST_SIGNAL.uproject"
+            script = root / "Project Folder" / "Scripts" / "relay station qa.py"
+            editor_cmd = root / "Engine" / "Binaries" / "Win64" / "UnrealEditor-Cmd.exe"
+
+            command = MODULE.editor_script_command(editor_cmd, project, script)
+
+        self.assertEqual(command[0], str(editor_cmd.resolve()))
+        self.assertEqual(command[1], str(project.resolve()))
+        self.assertEqual(
+            command[2],
+            f'-ExecutePythonScript="{script.resolve()}"',
+        )
+
     def test_build_runner_reports_oserror_when_unrealbuildtool_cannot_launch(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
