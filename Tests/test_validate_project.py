@@ -34,6 +34,26 @@ class ValidateProjectTests(unittest.TestCase):
             path.write_text(json.dumps({"Modules": []}), encoding="utf-8")
             self.assertTrue(any("EngineAssociation" in e for e in MODULE.validate_uproject(path)))
 
+    def test_boolean_engine_association_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sample.uproject"
+            path.write_text(json.dumps({
+                "EngineAssociation": True,
+                "Modules": [{"Name": "TheLastSignal", "Type": "Runtime"}],
+                "Plugins": [{"Name": "PythonScriptPlugin", "Enabled": True}, {"Name": "EditorScriptingUtilities", "Enabled": True}],
+            }), encoding="utf-8")
+            self.assertTrue(any("EngineAssociation" in error for error in MODULE.validate_uproject(path)))
+
+    def test_empty_engine_association_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sample.uproject"
+            path.write_text(json.dumps({
+                "EngineAssociation": "   ",
+                "Modules": [{"Name": "TheLastSignal", "Type": "Runtime"}],
+                "Plugins": [{"Name": "PythonScriptPlugin", "Enabled": True}, {"Name": "EditorScriptingUtilities", "Enabled": True}],
+            }), encoding="utf-8")
+            self.assertTrue(any("EngineAssociation" in error for error in MODULE.validate_uproject(path)))
+
     def test_invalid_json_is_reported(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "sample.uproject"
