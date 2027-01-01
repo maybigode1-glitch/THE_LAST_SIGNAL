@@ -2,18 +2,17 @@
 
 ## Repository CI lane
 
-GitHub Actions uses a GitHub-hosted Ubuntu runner for checks that do not require Unreal Engine. The current workflow runs Python 3.12 and the system GCC C++ compiler.
+GitHub Actions uses Ubuntu/GCC and Windows/MSVC runners with Python 3.12 and CMake for checks that do not require Unreal Engine.
 
 ## What CI verifies
 
 - `Scripts/validate_project.py` checks the project descriptor, required repository files, and basic Unreal project metadata.
-- `python -m unittest discover -s Tests -v` runs the complete Python regression suite. This includes project metadata checks, INI-helper behavior, mocked Unreal Editor QA behavior (including fail-closed reporting when an actor class or label cannot be inspected), the map-builder/QA actor contract, and map-builder preflight/cleanup contracts. These Python checks do not execute Unreal Editor.
-- A standalone C++17 executable compiles the exact `BatteryInventoryMath.h` header included by the character source, with `-Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=undefined`, and runs 16 battery-inventory arithmetic and accepted/rejected pickup cases.
-- A second standalone C++17 executable compiles `StalkerMeleeRules.h` with the same warning and UndefinedBehaviorSanitizer policy and runs 15 impact-predicate cases covering active attack state, range boundaries, controller possession, line of sight, and invalid negative/non-finite geometry inputs.
-- A third standalone C++17 executable compiles `SurvivalHealthMath.h`, also with UndefinedBehaviorSanitizer, and runs 13 cases for ordinary, fractional, lethal, overkill, non-positive, NaN, infinite, and invalid current-health inputs.
-- A fourth standalone C++17 executable compiles `FlashlightBatteryMath.h` with the same warning and UndefinedBehaviorSanitizer policy and runs 25 cases for normalization, ordinary/depleted drain, invalid time/rate values, overflow-resistant large drains, capped recharge, rejected invalid recharge inputs, and aliased input/output behavior.
+- `Scripts/validate_unreal_environment.py` checks a configured local Unreal Engine 5.4 installation (version metadata, Build launcher, and Editor executable); fixture tests cover detection, build-command construction, and the Windows command-line map-generation/QA orchestration without claiming a real engine run.
+- `python -m unittest discover -s Tests -v` runs the complete Python regression suite. It includes project metadata checks, INI-helper behavior, mocked Unreal Editor QA behavior, map-builder/QA actor contracts, map-builder preflight/cleanup contracts, source-contract regressions, and UE 5.4 preflight fixtures. These tests do not execute Unreal Editor.
+- CMake builds eight standalone C++17 regression executables from the exact pure helper headers used by the game source. CTest runs all eight executables.
+- Every native target uses `-Wall -Wextra -Werror -pedantic` with GCC/Clang, or `/W4 /WX /permissive-` with MSVC. UndefinedBehaviorSanitizer is enabled by default for GCC/Clang and omitted for MSVC.
 
-UndefinedBehaviorSanitizer is enabled for all native regression executables so undefined behavior detected during a test terminates the CI step instead of being silently recovered.
+The native tests cover battery inventory (16 cases), Stalker melee eligibility (15), survival health/damage accounting (16), flashlight battery math (25), objective progress (22), terminal interaction eligibility (12), Stalker target availability (4), and Stalker attack timing (21).
 
 These standalone C++ tests validate isolated pure-helper contracts only. They do not compile the Unreal module or exercise Unreal reflection, gameplay, or Blueprint integration.
 
@@ -36,34 +35,22 @@ python Scripts/validate_project.py
 python -m unittest discover -s Tests -v
 ```
 
-Compile and run the isolated battery helper test with GCC and UndefinedBehaviorSanitizer:
+Build and run all standalone C++ regressions through CMake/CTest:
 
 ```bash
-g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=undefined -I Source/TheLastSignal/Public Tests/test_battery_inventory.cpp -o test_battery_inventory
-./test_battery_inventory
+cmake -S Tests -B build/native-tests -DCMAKE_BUILD_TYPE=Debug -DTLS_ENABLE_UBSAN=ON
+cmake --build build/native-tests --parallel
+ctest --test-dir build/native-tests --output-on-failure
 ```
 
-Compile and run the isolated Stalker melee rules test with GCC and UndefinedBehaviorSanitizer:
+The CMake project has no Unreal Engine dependency. On MSVC, the same targets use the MSVC warning policy and UBSan is not enabled. Set `-DTLS_ENABLE_UBSAN=OFF` when using a compiler that does not support GCC/Clang's UndefinedBehaviorSanitizer.
 
-```bash
-g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=undefined -I Source/TheLastSignal/Public Tests/test_stalker_melee_rules.cpp -o test_stalker_melee_rules
-./test_stalker_melee_rules
-```
+## Unreal Engine 5.4 workstation preflight
 
-Compile and run the isolated flashlight battery rules test with GCC and UndefinedBehaviorSanitizer:
+Set `UE54_ROOT` to the Unreal Engine installation directory (the directory that contains `Engine/Build/Build.version`). Then follow [the UE 5.4 build and Editor checklist](UNREAL_54_BUILD.md).
 
-```bash
-g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=undefined -I Source/TheLastSignal/Public Tests/test_flashlight_battery_math.cpp -o test_flashlight_battery_math
-./test_flashlight_battery_math
-```
-
-Compile and run the isolated survival health rules test with GCC and UndefinedBehaviorSanitizer:
-
-```bash
-g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=undefined -I Source/TheLastSignal/Public Tests/test_survival_health_math.cpp -o test_survival_health_math
-./test_survival_health_math
-```
+The optional `--build` mode invokes the host platform's UnrealBuildTool launcher for the `TheLastSignalEditor` target. On Windows, `--build-and-qa` additionally invokes `UnrealEditor-Cmd.exe` to generate Relay Station 01 and verify a fresh structural-QA JSON report. These commands require a real UE 5.4 installation; the fixture tests do not execute either Unreal process. The Editor QA mode does not test navigation quality, gameplay, or packaging.
 
 ## Future Unreal validation
 
-A genuine Unreal validation lane requires an authorized Unreal Engine 5.4 installation and a runner/workstation with compatible OS, memory, storage, and (for editor/rendering tests) GPU support. Do not put Epic credentials or license secrets in repository files. A generic Linux runner is not a substitute for a compatible Unreal workstation.
+The Ubuntu repository CI does not invoke the preflight `--build` mode because it has no licensed Unreal Engine installation. A genuine Unreal validation lane requires an authorized Unreal Engine 5.4 installation and a runner/workstation with compatible OS, memory, storage, and (for editor/rendering tests) GPU support. Do not put Epic credentials or license secrets in repository files. A generic Linux runner is not a substitute for a compatible Unreal workstation.

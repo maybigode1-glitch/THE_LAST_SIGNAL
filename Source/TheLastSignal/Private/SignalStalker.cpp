@@ -1,5 +1,7 @@
 #include "SignalStalker.h"
 #include "StalkerMeleeRules.h"
+#include "StalkerAttackTiming.h"
+#include "StalkerTargetRules.h"
 #include "SignalStalkerAnimInstance.h"
 #include "LastSignalCharacter.h"
 #include "AIController.h"
@@ -76,7 +78,8 @@ void ASignalStalker::Tick(float DeltaSeconds)
         LastFootstepLocation = CurrentLocation;
     }
 
-    if (!GetController()) return;
+    // Always reach the fail-closed behaviour path after AI possession is lost.
+    // Returning here would leave chase state and pending attack timers untouched.
     if (GetWorld()->GetTimeSeconds() >= NextDecisionTime)
     {
         UpdateBehaviour();
@@ -123,8 +126,21 @@ void ASignalStalker::UpdateBehaviour()
 {
     AAIController* AI = Cast<AAIController>(GetController());
     ALastSignalCharacter* Player = Cast<ALastSignalCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0));
-    if (!AI || !Player || Player->IsDead())
+    const bool bHasLivingPlayer = Player && !Player->IsDead();
+    if (!LastSignal::CanUpdateStalkerBehaviour(AI != nullptr, bHasLivingPlayer))
     {
+        if (AI) AI->StopMovement();
+        if (UCharacterMovementComponent* Movement = GetCharacterMovement())
+        {
+            Movement->StopMovementImmediately();
+        }
+
+        GetWorldTimerManager().ClearTimer(AttackImpactTimer);
+        GetWorldTimerManager().ClearTimer(AttackStateTimer);
+        bIsAttacking = false;
+        bHasLastKnownPlayerLocation = false;
+        bSearchingLastKnownLocation = false;
+        SetSearchingState(false);
         SetChasingState(false);
         return;
     }
@@ -196,27 +212,37 @@ void ASignalStalker::PerformAttack()
     if (!Player || Player->IsDead()) return;
 
     bIsAttacking = true;
-    if (USkeletalMeshComponent* CharacterMesh = GetMesh())
+    float PlayedMontageLengthSeconds = 0.0f;
+    if (AttackMontage)
     {
-        if (AttackMontage)
+        if (USkeletalMeshComponent* CharacterMesh = GetMesh())
         {
             if (UAnimInstance* AnimInstance = CharacterMesh->GetAnimInstance())
-                AnimInstance->Montage_Play(AttackMontage);
+            {
+                // Montage_Play returns zero when playback cannot start. Only use
+                // montage-based timing when the animation actually began.
+                PlayedMontageLengthSeconds = AnimInstance->Montage_Play(AttackMontage);
+            }
         }
     }
+    const bool bMontageStarted = PlayedMontageLengthSeconds > 0.0f;
     PlayOneShot(AttackSound);
     NextAttackTime = GetWorld()->GetTimeSeconds() + AttackInterval;
 
     // Telegraph the attack before applying damage so the player has a readable reaction window.
-    const float AttackImpactDelay = AttackMontage
-        ? FMath::Clamp(AttackMontage->GetPlayLength() * 0.35f, 0.2f, 0.6f)
-        : 0.3f;
+    const LastSignal::StalkerAttackTiming AttackTiming =
+        LastSignal::CalculateStalkerAttackTiming(
+            PlayedMontageLengthSeconds,
+            bMontageStarted
+        );
     GetWorldTimerManager().SetTimer(
-        AttackImpactTimer, this, &ASignalStalker::ApplyAttackDamage, AttackImpactDelay, false
+        AttackImpactTimer, this, &ASignalStalker::ApplyAttackDamage,
+        AttackTiming.ImpactDelaySeconds, false
     );
-
-    const float AttackStateDuration = AttackMontage ? FMath::Max(0.25f, AttackMontage->GetPlayLength()) : 0.45f;
-    GetWorldTimerManager().SetTimer(AttackStateTimer, this, &ASignalStalker::ClearAttackState, AttackStateDuration, false);
+    GetWorldTimerManager().SetTimer(
+        AttackStateTimer, this, &ASignalStalker::ClearAttackState,
+        AttackTiming.StateDurationSeconds, false
+    );
 }
 
 void ASignalStalker::ApplyAttackDamage()
